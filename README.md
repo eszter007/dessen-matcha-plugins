@@ -16,8 +16,8 @@ bring matcha's Home, Insights, Flashcards and Ticket screens to the SD card as
 <img src="plugins/home/docs/img/home.png" width="160" alt="Home">
 <img src="plugins/insights/docs/img/insights.png" width="160" alt="Insights">
 <img src="plugins/insights/docs/img/insights-calendar.png" width="160" alt="Insights: calendar">
-<img src="plugins/ticket/docs/img/ticket-ja.png" width="160" alt="Ticket">
-<img src="plugins/ticket/docs/img/ticket-zh.png" width="160" alt="Ticket: Chinese">
+<img src="plugins/ticket/docs/img/ticket-flight.png" width="160" alt="Ticket: flight ticket">
+<img src="plugins/ticket/docs/img/ticket-ja.png" width="160" alt="Ticket: torn ticket">
 </p>
 <p>
 <img src="plugins/flashcards/docs/img/deck-list.png" width="160" alt="Flashcards: deck list">
