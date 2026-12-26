@@ -8,7 +8,7 @@
 // and never drains them. An exit at end_percent 100 marks the book finished. Each launch folds them into stats.db and clears the queue
 // (events.jsonl from the old always-failing-request setup is read too). The firmware drops a queue past 4 KB (about a dozen sessions), so the
 // app should be opened now and then. A book's language and title come from the
-// reader's own cache, /.crosspoint/epub_<std::hash(path)>/book.bin.
+// reader's own cache, /.crosspoint/epub_<std::hash(path)>_<size>_<date>/book.bin.
 #include "dessen.h"
 #include "icons.h"
 #include "tabicons.h"
@@ -197,25 +197,63 @@ static void utf8cpy(char *d, const char *s, unsigned n, int cap) {
   d[k] = 0;
 }
 
+// The start of scratch keeps the list of cache folders from one lookup to the next; the end takes book.bin.
+#define BOOK_HEAD 1400
+static int cachesListed;  // 0 once scratch was used for something else
+
+// The book's cache folder: epub_<hash of its path>, on matcha followed by _<size>_<date>. The newest
+// counts: a replaced file leaves its old folder behind. 0 when the list did not fit.
+static int cacheDir(const char *path, char *out) {
+  char *const at = sput(out, "/.crosspoint/");
+  const int len = (int)(utoa(murmur2(path, (unsigned)slen(path)), sput(at, "epub_")) - at);
+  if (!cachesListed) {
+    const int n = dsn_fs_list("/.crosspoint", 12, scratch, sizeof scratch - BOOK_HEAD - 1);
+    if (n == DSN_ERR_TOO_BIG) return 0;
+    scratch[n > 0 ? n : 0] = 0;
+    cachesListed = 1;
+  }
+  unsigned newest = 0;
+  for (const char *e = scratch; *e;) {
+    int k = 0;
+    while (k < len && e[k] == at[k]) k++;
+    if (k == len && e[k] == '_') {
+      const char *c = e + k + 1;
+      while (*c >= '0' && *c <= '9') c++;
+      if (*c == '_') {
+        c++;
+        const unsigned date = parseu(&c);
+        if (*c == '/' && c - e < 60 && date >= newest) {
+          newest = date;
+          for (k = 0; e + k < c; k++) at[k] = e[k];
+          at[k] = 0;
+        }
+      }
+    }
+    while (*e && *e != '\n') e++;
+    if (*e) e++;
+  }
+  return 1;
+}
+
 // book.bin: u8 version, u32 lut, u16 spine, u16 toc, then u32-length strings title, author, language.
-// Fills the book's language and title; leaves lang 255 when the cache is too big to read whole.
+// Fills the book's language and title; leaves lang 255 when there are too many cache folders to list.
 static void lookupBook(Book *b) {
-  char p[48], *q = sput(p, "/.crosspoint/epub_");
-  q = utoa(murmur2(b->path, (unsigned)slen(b->path)), q);
-  sput(q, "/book.bin");
-  int n = dsn_fs_read(p, slen(p), scratch, sizeof scratch);
-  if (n == DSN_ERR_TOO_BIG) return;
+  char p[96];
+  char *const head = scratch + sizeof scratch - BOOK_HEAD;
+  if (!cacheDir(b->path, p)) return;
+  sput(p + slen(p), "/book.bin");
+  const int n = dsn_fs_read_at(p, slen(p), 0, head, BOOK_HEAD);
   b->lang = (unsigned char)langIndex("");
   if (n < 9) return;
   unsigned off = 9;
   for (int field = 0; field < 3; field++) {
     if (off + 4 > (unsigned)n) return;
-    const unsigned char *u = (const unsigned char *)scratch + off;
+    const unsigned char *u = (const unsigned char *)head + off;
     unsigned len = u[0] | u[1] << 8 | u[2] << 16 | (unsigned)u[3] << 24;
     off += 4;
     if (len > (unsigned)n - off) return;
-    if (field == 0 && len) utf8cpy(b->title, scratch + off, len, TITLE_MAX);
-    if (field == 2) { char code[8]; normLang(scratch + off, (int)len, code); b->lang = (unsigned char)langIndex(code); }
+    if (field == 0 && len) utf8cpy(b->title, head + off, len, TITLE_MAX);
+    if (field == 2) { char code[8]; normLang(head + off, (int)len, code); b->lang = (unsigned char)langIndex(code); }
     off += len;
   }
 }
@@ -338,6 +376,7 @@ static void loadDb(void) {
   }
 }
 static int saveDb(void) {
+  cachesListed = 0;
   char *p = scratch, *end = scratch + sizeof scratch - 256;
   for (int i = 0; i < nLangs; i++) { *p++ = 'L'; *p++ = ' '; p = sput(p, langs[i]); *p++ = '\n'; }
   for (int i = 0; i < nDays && p < end; i++) {
@@ -354,6 +393,38 @@ static int saveDb(void) {
   }
   char path[160]; int pl = mkpath(path, "stats.db");
   return dsn_fs_write(path, pl, scratch, (int)(p - scratch));
+}
+
+// Looks up the books that have no language or title yet. Reading time saved without a language moves to
+// the language found now, on days when no other book could have it. True when a book was looked up.
+static int lookupMissing(void) {
+  const int none = langIndex("");
+  unsigned char found[MAX_BOOKS];
+  int looked = 0;
+  for (int i = 0; i < nBooks; i++) {
+    Book *b = &books[i];
+    const int had = b->lang;
+    found[i] = 0;
+    if (had != 255 && b->title[0]) continue;
+    lookupBook(b);
+    looked = 1;
+    if (had == 255) continue;
+    if (had != none || b->lang == 255) b->lang = (unsigned char)had;
+    else found[i] = b->lang != none;
+  }
+  for (int d = 0; d < nDays; d++) {
+    if (days[d].lang != none || !days[d].secs) continue;
+    int to = -1;
+    for (int i = 0; i < nBooks; i++) {
+      if ((!found[i] && books[i].lang != none) || !bookReadOn(&books[i], days[d].day)) continue;
+      to = to < 0 || to == books[i].lang ? books[i].lang : none;
+    }
+    if (to < 0 || to == none) continue;
+    for (int e = 0; e < nDays; e++)
+      if (days[e].day == days[d].day && days[e].lang == to) { days[e].secs += days[d].secs; days[d].secs = 0; }
+    if (days[d].secs) days[d].lang = (unsigned char)to;
+  }
+  return looked;
 }
 
 static int jstr(const char *line, const char *key, char *out, int cap) {
@@ -1007,10 +1078,8 @@ int main(void) {
   }
   loadDb();
   if (!nLangs) langIndex("");  // index 0 is always Unknown
-  // books whose cache was too big last time, or saved before titles were kept, get another look
-  int looked = 0;
-  for (int i = 0; i < nBooks; i++)
-    if (books[i].lang == 255 || !books[i].title[0]) { unsigned char l = books[i].lang; lookupBook(&books[i]); if (l != 255) books[i].lang = l; looked = 1; }
+  // books not looked up last time, or saved without a title, get another look
+  const int looked = lookupMissing();
   ingest();
   if (looked) saveDb();
   sortBooks();
