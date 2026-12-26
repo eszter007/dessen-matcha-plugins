@@ -29,7 +29,9 @@ bring matcha's Home, Insights, Flashcards and Ticket screens to the SD card as
 
 ## Requirements
 
-matcha-reader or CrossPoint firmware with Dessen 0.2 apps, and plugins turned on
+[matcha-reader](https://github.com/eszter007/matcha-reader) or
+[CrossPoint](https://github.com/crosspoint-reader/crosspoint-reader) firmware with
+Dessen 0.2 apps, and plugins turned on
 (off by default): **Settings → System → Plugins** in matcha-reader, **Settings →
 Connectivity → Plugins** in CrossPoint.
 

@@ -1,6 +1,7 @@
 # User guide
 
-Four apps for e-readers that run matcha-reader or CrossPoint. Each one works on its own, but they are made to be
+Four apps for e-readers that run [matcha-reader](https://github.com/eszter007/matcha-reader) or
+[CrossPoint](https://github.com/crosspoint-reader/crosspoint-reader). Each one works on its own, but they are made to be
 used together.
 
 <p>
@@ -21,7 +22,8 @@ The X3 and X4 have no PSRAM: only Insights runs there. The other apps appear in 
 
 ## Install
 
-You need matcha-reader or CrossPoint firmware with Dessen 0.2 or newer.
+You need [matcha-reader](https://github.com/eszter007/matcha-reader) or
+[CrossPoint](https://github.com/crosspoint-reader/crosspoint-reader) firmware with Dessen 0.2 or newer.
 
 1. Copy the folders you want from [`dist/`](../dist) to `/plugins/` on the SD card. For example, `dist/insights`
    becomes `/plugins/insights`. Flashcards needs about 170 MB, almost all of it fonts. The others need under 4 MB.

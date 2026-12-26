@@ -1,6 +1,8 @@
 # Ticket — user guide
 
-matcha's end-of-book screen as a Dessen plugin for matcha-reader and CrossPoint: when you finish a book, you get a ticket for it.
+matcha's end-of-book screen as a Dessen plugin for
+[matcha-reader](https://github.com/eszter007/matcha-reader) and
+[CrossPoint](https://github.com/crosspoint-reader/crosspoint-reader): when you finish a book, you get a ticket for it.
 There are two styles, a flight ticket (the default) and matcha's ticket torn in two.
 
 <p>
