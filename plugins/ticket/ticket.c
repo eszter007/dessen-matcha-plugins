@@ -4,8 +4,8 @@
 //
 // device.json opens the app on reader.end in place of the firmware's end-of-book menu. Launched on
 // an older firmware's reader.exit, it exits unless the book was read to the end. Opened from the plugin list, it shows the last
-// finished book, with a Settings button for the ticket style. The numbers come from the Insights plugin's stats.db plus the sessions still
-// queued for it, so both screens agree.
+// finished book, with a Settings button for the ticket style. On matcha the numbers are the firmware's own reading
+// history. Elsewhere they come from the Insights plugin's stats.db plus the sessions still queued for it.
 //
 // Like matcha, each half, the stub and the stamp are composed first -- with matcha's own fonts,
 // extracted into fonts/ -- then turned as a whole and drawn as bitmaps.
@@ -53,6 +53,7 @@ static unsigned parseu(const char **s) {
 static int imin(int a, int b) { return a < b ? a : b; }
 static int imax(int a, int b) { return a > b ? a : b; }
 static int iabs(int a) { return a < 0 ? -a : a; }
+static int lower(int c) { return c >= 'A' && c <= 'Z' ? c + 32 : c; }
 
 static int jstr(const char *line, const char *key, char *out, int cap) {
   int kl = slen(key);
@@ -188,13 +189,42 @@ static void stripExt(const char *name, char *out, int cap) {
   for (int i = len - 1; i > 0; i--) if (name[i] == '.') { dot = i; break; }
   utf8cpy(out, name, (unsigned)dot, cap);
 }
+// The book's folder in the reader's cache: epub_<hash of its path>, on matcha followed by _<size>_<date>.
+// The newest listed one counts: a replaced file leaves its old folder behind.
+static char *cacheDir(char *out) {
+  static const char ROOT[] = "/.crosspoint";
+  char name[24];
+  const int len = (int)(utoa(murmur2(bookPath, (unsigned)slen(bookPath)), sput(name, "epub_")) - name);
+  const int n = dsn_fs_list(ROOT, slen(ROOT), buf, sizeof buf - 1);
+  char *const at = sput(sput(out, ROOT), "/"), *end = sput(at, name);
+  buf[n > 0 ? n : 0] = 0;
+  unsigned newest = 0;
+  for (const char *e = buf; *e;) {
+    int k = 0;
+    while (k < len && e[k] == name[k]) k++;
+    if (k == len && e[k] == '_') {
+      const char *c = e + k + 1;
+      while (*c >= '0' && *c <= '9') c++;
+      const char *digits = *c == '_' ? c + 1 : c;
+      const unsigned date = parseu(&digits);
+      if (*digits == '/' && digits - e < 60 && date >= newest) {
+        newest = date;
+        end = at;
+        for (c = e; c < digits; c++) *end++ = *c;
+        *end = 0;
+      }
+    }
+    while (*e && *e != '\n') e++;
+    if (*e) e++;
+  }
+  return end;
+}
 // Title and language from the reader's cache: book.bin is u8 version, u32 lut, u16 spine, u16 toc,
 // then u32-length strings title, author, language.
 static void lookupBook(void) {
-  char p[48], *q = sput(p, "/.crosspoint/epub_");
-  q = utoa(murmur2(bookPath, (unsigned)slen(bookPath)), q);
-  sput(q, "/book.bin");
-  int n = dsn_fs_read(p, slen(p), buf, sizeof buf);
+  char p[96];
+  sput(cacheDir(p), "/book.bin");
+  int n = dsn_fs_read_at(p, slen(p), 0, buf, 4096);  // the texts are at its start
   unsigned off = 9;
   for (int field = 0; n >= 9 && field < 3; field++) {
     if (off + 4 > (unsigned)n) break;
@@ -214,7 +244,9 @@ static void lookupBook(void) {
 // ---------------------------------------------------------------- stats (from Insights)
 // stats.db lines: "L code" per language index, "B secs end_bp lang sessions first finish ndays
 // d1,d2,...<TAB>title<TAB>path" per book (older "B secs end_bp lang path" lines have no days).
-static const char *const STATS_DIRS[] = {"/plugins/stats/", "/plugins/insights/"};
+static const char *const STATS_DIRS[] = {"/.crosspoint/plugins/insights/", "/plugins/stats/", "/plugins/insights/",
+                                         "/.plugins/insights/"};
+#define N_STATS_DIRS (int)(sizeof STATS_DIRS / sizeof STATS_DIRS[0])
 static int statsDir = -1;
 static unsigned bookSecs, bookFirst, bookFinish, bookDays, bookSessions, booksFinished, langFinished;
 static unsigned short seenDays[64];
@@ -239,11 +271,11 @@ static void readField(const char **s, char *out, int cap, char stop) {
 }
 // Last finished book in stats.db, for when the app is opened by hand.
 static char lastFinished[PATH_MAX_LEN];
-static void loadStats(int wantLast) {
+static void loadInsights(int wantLast) {
   char p[64];
   int n = 0;
   statsDir = -1;
-  for (int i = 0; i < 2 && statsDir < 0; i++) {  // the first Insights folder with a db or a queue
+  for (int i = 0; i < N_STATS_DIRS && statsDir < 0; i++) {  // the first Insights folder with a db or a queue
     statsDir = i;
     n = dsn_fs_read(p, statsPath(p, "stats.db"), buf, sizeof buf - 1);
     if (n <= 0 && dsn_fs_read(p, statsPath(p, "app-events.jsonl"), buf, 0) == DSN_ERR_IO) statsDir = -1;
@@ -320,10 +352,235 @@ static void loadStats(int wantLast) {
   if (!finishedHere) { booksFinished++; if (langCode[0]) langFinished++; }
 }
 
+// ---------------------------------------------------------------- stats (matcha's own)
+// The layouts are those of matcha-reader's BookStats.cpp and ReadingStatsStore.cpp. The firmware records the
+// last minutes and the finish before it opens this app.
+typedef struct { char path[64]; unsigned at; int n, pos, bad; } Stream;  // read through buf, one at a time
+
+static void openStream(Stream *f, const char *sysDir, const char *name) {
+  sput(sput(f->path, sysDir), name);
+  f->at = 0; f->n = f->pos = f->bad = 0;
+}
+static int next8(Stream *f) {
+  if (f->pos == f->n) {
+    f->at += (unsigned)f->n;
+    f->pos = f->n = 0;
+    const int n = f->bad ? 0 : dsn_fs_read_at(f->path, slen(f->path), f->at, buf, 4096);
+    if (n <= 0) { f->bad = 1; return 0; }
+    f->n = n;
+  }
+  return (unsigned char)buf[f->pos++];
+}
+static unsigned next16(Stream *f) { const unsigned lo = (unsigned)next8(f); return lo | (unsigned)next8(f) << 8; }
+static unsigned next32(Stream *f) { const unsigned lo = next16(f); return lo | next16(f) << 16; }
+static void skip(Stream *f, unsigned n) {
+  const unsigned here = (unsigned)(f->n - f->pos);
+  if (n <= here) { f->pos += (int)n; return; }
+  f->at += (unsigned)f->n + (n - here);
+  f->pos = f->n = 0;
+}
+static int nextText(Stream *f, unsigned len, char *out, int cap) {  // 0 when it does not fit
+  if (len >= (unsigned)cap) { f->bad = 1; len = 0; }
+  for (unsigned i = 0; i < len; i++) out[i] = (char)next8(f);
+  out[len] = 0;
+  return !f->bad;
+}
+static unsigned nextDay(Stream *f) {  // 0 for a day recorded before the clock was set
+  const int y = (int)next16(f), m = next8(f), d = next8(f);
+  return y >= 2020 ? daysFromCivil(y, m, d) : 0;
+}
+
+static int onMatcha(void) {  // CrossPoint does not save this key
+  const char *p = "/.crosspoint/settings.json", *key = "\"textProfiles\"";
+  const int n = dsn_fs_read(p, slen(p), buf, sizeof buf - 1);
+  for (int i = 0; i < n; i++) {
+    int k = 0;
+    while (key[k] && i + k < n && buf[i + k] == key[k]) k++;
+    if (!key[k]) return 1;
+  }
+  return 0;
+}
+
+#define FNV_BASIS 2166136261u
+static unsigned fnv1a(unsigned h, unsigned char c) { return (h ^ c) * 16777619u; }
+
+// The finished books in the order they were finished.
+#define MAX_FINISHED 600
+#define STORED_PATH 501
+static struct { unsigned path; char lang[4]; } done[MAX_FINISHED];
+static int nDone;
+static unsigned doneTotal;
+
+static int doneAt(unsigned path) {
+  for (int i = 0; i < nDone; i++) if (done[i].path == path) return i;
+  return -1;
+}
+static int dropDone(unsigned path) {
+  const int at = doneAt(path);
+  if (at < 0) return 0;
+  nDone--;
+  for (int i = at; i < nDone; i++) done[i] = done[i + 1];
+  return 1;
+}
+static unsigned pathId(const char *path) { return murmur2(path, (unsigned)slen(path)); }
+// A book finished on another device is listed as "remote:" and the hash of its file name.
+static unsigned remoteId(const char *path) {
+  char id[20], *p = sput(id, "remote:");
+  unsigned h = FNV_BASIS;
+  for (const char *c = baseName(path); *c; c++) h = fnv1a(h, (unsigned char)*c);
+  for (int i = 28; i >= 0; i -= 4) *p++ = "0123456789abcdef"[h >> i & 15];
+  *p = 0;
+  return pathId(id);
+}
+static void bookLang(const char *tag, char out[4]) {
+  static const char *const ALIASES[][2] = {{"jp", "ja"}, {"cn", "zh"}, {"kr", "ko"}};
+  char code[8];
+  normLang(tag, slen(tag), code);
+  code[3] = 0;
+  for (int i = 0; i < 3; i++) if (seq(code, ALIASES[i][0])) scpy(code, ALIASES[i][1], sizeof code);
+  scpy(out, code, 4);
+}
+static void addDone(const char *path) {
+  if (doneAt(pathId(path)) >= 0) return;
+  dropDone(remoteId(path));
+  if (nDone == MAX_FINISHED) return;
+  done[nDone].path = pathId(path);
+  done[nDone++].lang[0] = 0;
+  if (doneTotal < (unsigned)nDone) doneTotal = (unsigned)nDone;
+  if (path[0] == '/') scpy(lastFinished, path, PATH_MAX_LEN);
+}
+
+// The finished list: reading_stats.bin, then what reading_stats.log adds to it.
+static void loadFinished(const char *sysDir) {
+  static char path[STORED_PATH], finished[STORED_PATH];
+  char lang[16];
+  unsigned foldedBytes = 0, foldedHash = 0;
+  Stream f;
+  nDone = 0; doneTotal = 0; lastFinished[0] = 0;
+
+  openStream(&f, sysDir, "reading_stats.bin");
+  const int version = next8(&f);
+  if (!f.bad && version >= 2 && version <= 31) {
+    const unsigned days = next16(&f), total = next16(&f);
+    skip(&f, days * 6);
+    const unsigned paths = next16(&f);
+    for (unsigned i = 0; i < paths && !f.bad; i++) if (nextText(&f, next16(&f), path, sizeof path)) addDone(path);
+    if (doneTotal < total) doneTotal = total;
+    if (version >= 3) {
+      const unsigned books = next16(&f);
+      for (unsigned i = 0; i < books && !f.bad; i++) {
+        nextText(&f, next16(&f), path, sizeof path);
+        nextText(&f, (unsigned)next8(&f), lang, sizeof lang);
+        skip(&f, 8);
+        const int at = f.bad ? -1 : doneAt(pathId(path));
+        if (at >= 0) bookLang(lang, done[at].lang);
+      }
+    }
+    if (version >= 4) {
+      skip(&f, next16(&f) * 10);
+      foldedBytes = next32(&f);
+      foldedHash = next32(&f);
+      if (f.bad) foldedBytes = 0;
+    }
+  }
+
+  // The start of the log can be in the file already: it then has this length and hash.
+  openStream(&f, sysDir, "reading_stats.log");
+  unsigned h = FNV_BASIS;
+  for (unsigned i = 0; i < foldedBytes && !f.bad; i++) h = fnv1a(h, (unsigned char)next8(&f));
+  if (!foldedBytes || f.bad || h != foldedHash) {
+    openStream(&f, sysDir, "reading_stats.log");
+    skip(&f, 5);
+  }
+  while (next8(&f) == 0xA5 && !f.bad) {
+    skip(&f, 4);
+    const unsigned minutes = next16(&f);
+    nextText(&f, next16(&f), lang, sizeof lang);
+    nextText(&f, next16(&f), path, sizeof path);
+    nextText(&f, next16(&f), finished, sizeof finished);
+    if (f.bad) break;
+    if (finished[0] == 1) {  // marked as unread
+      const int gone = dropDone(pathId(finished + 1)) + dropDone(remoteId(finished + 1));
+      doneTotal = doneTotal > (unsigned)gone ? doneTotal - (unsigned)gone : 0;
+      if (doneTotal < (unsigned)nDone) doneTotal = (unsigned)nDone;
+      if (seq(finished + 1, lastFinished)) lastFinished[0] = 0;
+    } else if (finished[0]) {
+      addDone(finished);
+    }
+    const int at = path[0] && (minutes || finished[0] > 1) ? doneAt(pathId(path)) : -1;
+    if (at >= 0 && (lang[0] || !done[at].lang[0])) bookLang(lang, done[at].lang);
+  }
+}
+
+// One book's days up to its finish, as on matcha's own ticket.
+static void loadHistory(const char *sysDir) {
+  static char path[STORED_PATH];
+  char name[32], *p = sput(name, "bookstats/");
+  unsigned len = (unsigned)slen(bookPath);
+  static const char EXT[] = ".matcha";  // a packed volume shares its folder's history
+  if (len > 7) {
+    unsigned i = 0;
+    while (i < 7 && lower(bookPath[len - 7 + i]) == EXT[i]) i++;
+    if (i == 7) len -= 7;
+  }
+  const unsigned h = murmur2(bookPath, len);
+  for (int i = 28; i >= 0; i -= 4) *p++ = "0123456789abcdef"[h >> i & 15];
+  sput(p, ".bin");
+
+  Stream f;
+  unsigned finish = 0;
+  for (int pass = 0; pass < 2; pass++) {  // the finish day comes after the days it limits
+    openStream(&f, sysDir, name);
+    if (next32(&f) != 0x54534B42u) return;  // "BKST"
+    const int version = next8(&f);
+    if (version < 2 || version > 3) return;
+    const unsigned sessions = next32(&f), days = next32(&f), pathLen = next16(&f);
+    if (version >= 3) skip(&f, 8);
+    nextText(&f, pathLen, path, sizeof path);
+    if (f.bad) return;
+    for (unsigned i = 0; i < len; i++) if (path[i] != bookPath[i]) return;  // another book with this hash
+    if (!pass) {
+      skip(&f, days * 6);
+      finish = nextDay(&f);
+      if (f.bad) finish = 0;
+      continue;
+    }
+    bookSessions = sessions;
+    bookFinish = finish;
+    for (unsigned i = 0; i < days; i++) {
+      const unsigned day = nextDay(&f), minutes = next16(&f);
+      if (f.bad) break;
+      if (!day || (finish && day > finish)) continue;
+      if (!bookFirst || day < bookFirst) bookFirst = day;
+      bookSecs += minutes * 60;
+      if (minutes) bookDays++;
+    }
+  }
+}
+
+static void loadMatcha(int wantLast) {
+  const char *const probe = "/.system";
+  const char *sysDir = dsn_fs_list(probe, slen(probe), buf, sizeof buf) == DSN_ERR_IO ? "/system/" : "/.system/";
+  loadFinished(sysDir);
+  if (wantLast) return;
+  loadHistory(sysDir);
+  const int at = doneAt(pathId(bookPath)), last = nDone - 1;
+  booksFinished = at >= 0 && at < last ? (unsigned)at + 1 : doneTotal;
+  char code[4];
+  bookLang(langTag, code);
+  langFinished = 0;
+  for (int i = 0; code[0] && i <= (at >= 0 ? at : last); i++) langFinished += (unsigned)seq(done[i].lang, code);
+  if (code[0] && !langFinished) langFinished = 1;  // the one just finished
+}
+
+static void loadStats(int wantLast) {
+  if (onMatcha()) loadMatcha(wantLast);
+  else loadInsights(wantLast);
+}
+
 // ---------------------------------------------------------------- next book in the folder
 static char nextPath[PATH_MAX_LEN], nextName[PATH_MAX_LEN];
 
-static int lower(int c) { return c >= 'A' && c <= 'Z' ? c + 32 : c; }
 // Natural order, case-insensitive: digit runs compare as numbers ("2" < "10").
 static int naturalLess(const char *a, const char *b) {
   while (*a && *b) {

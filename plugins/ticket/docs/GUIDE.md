@@ -43,8 +43,8 @@ from Plugins to see the ticket of the last book you finished.
 ## Install
 
 Copy [`dist/ticket`](../../../dist/ticket) to `/plugins/ticket` on the SD card and restart the
-device. The numbers come from the [Insights](../../insights/docs/GUIDE.md) plugin, so install
-that too. It needs matcha-reader, CrossPoint or another CrossPoint fork with Dessen 0.2 plugins, on a board with PSRAM.
+device. In matcha-reader the numbers come from the reading history it keeps itself. In CrossPoint
+they come from the [Insights](../../insights/docs/GUIDE.md) plugin, so install that too. It needs matcha-reader, CrossPoint or another CrossPoint fork with Dessen 0.2 plugins, on a board with PSRAM.
 
 Text is drawn with matcha's own fonts, so it turns with the ticket as in matcha; the stamps are
 pre-turned (`tools/make_stamps.py`). Lookups and saved sentences are not on the

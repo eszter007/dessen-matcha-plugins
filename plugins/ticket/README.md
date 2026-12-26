@@ -10,7 +10,8 @@ It opens when you leave a book you read to the end. Back returns to the book.
 Open it from Plugins to see the ticket of the last book you finished, and to
 choose the ticket style in its settings: flight ticket (default) or torn ticket.
 
-The numbers come from the Insights plugin, so install that too. Text is drawn
+In matcha-reader the numbers come from the reading history it keeps itself. In
+CrossPoint they come from the Insights plugin, so install that too. Text is drawn
 with matcha's own UI fonts (in fonts/), so it turns with the ticket as in
 matcha. Lookups and saved sentences are not on the ticket.
 

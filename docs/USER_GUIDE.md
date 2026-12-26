@@ -155,8 +155,8 @@ default), which pauses all decks. The options of an Anki deck are used instead o
 <img src="../plugins/ticket/docs/img/ticket-ja.png" width="240" alt="Torn ticket">
 </p>
 
-Ticket opens by itself when you turn past the last page of a book. Install Insights too: the numbers on the ticket come
-from it.
+Ticket opens by itself when you turn past the last page of a book. In matcha-reader the
+numbers come from its own reading history. In CrossPoint they come from Insights, so install that too.
 
 - **Home** goes to the Home screen. **Continue with** opens the next book in the same folder. Back returns to the book.
 - There are two styles, the flight ticket (default) and the torn ticket. To change the style, open Ticket from
