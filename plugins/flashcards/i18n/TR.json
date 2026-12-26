@@ -2,6 +2,7 @@
   "flashcards": "Kartlar",
   "no_decks": "Henüz deste yok",
   "setup_hint": "Sunucuyu ve Anki ya da Migaku destelerinizi Ayarlar'da (sağ üst) girin, sonra eşitleyin.",
+  "no_decks_hint": "Bir kelime listesi ekleyin ya da Ayarlar'da (sağ üst) Anki veya Migaku'yu ayarlayın.",
   "no_server": "Sunucu adresini Ayarlar'da girin",
   "no_service": "Anki ya da Migaku destelerinizi Ayarlar'da girin",
   "to_review": "tekrar edilecek kart|tekrar edilecek kart",

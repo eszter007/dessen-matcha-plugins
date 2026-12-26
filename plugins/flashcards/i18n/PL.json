@@ -2,6 +2,7 @@
   "flashcards": "Fiszki",
   "no_decks": "Brak talii",
   "setup_hint": "Ustaw serwer i talie Anki lub Migaku w Ustawieniach (prawy górny róg), potem zsynchronizuj.",
+  "no_decks_hint": "Dodaj listę słów albo skonfiguruj Anki lub Migaku w Ustawieniach (prawy górny róg).",
   "no_server": "Ustaw adres serwera w Ustawieniach",
   "no_service": "Podaj talie Anki lub Migaku w Ustawieniach",
   "to_review": "karta do powtórki|karty do powtórki|kart do powtórki",

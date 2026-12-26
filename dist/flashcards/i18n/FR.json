@@ -2,6 +2,7 @@
   "flashcards": "Cartes",
   "no_decks": "Aucun paquet",
   "setup_hint": "Réglez le serveur et vos paquets Anki ou Migaku dans Réglages (en haut à droite), puis synchronisez.",
+  "no_decks_hint": "Ajoutez une liste de mots, ou configurez Anki ou Migaku dans Réglages (en haut à droite).",
   "no_server": "Réglez l'adresse du serveur dans Réglages",
   "no_service": "Nommez vos paquets Anki ou Migaku dans Réglages",
   "to_review": "carte à réviser|cartes à réviser",

@@ -2,6 +2,7 @@
   "flashcards": "Kort",
   "no_decks": "Inga kortlekar än",
   "setup_hint": "Ange servern och dina Anki- eller Migaku-kortlekar i Inställningar (uppe till höger) och synka sedan.",
+  "no_decks_hint": "Lägg till en ordlista, eller konfigurera Anki eller Migaku i Inställningar (uppe till höger).",
   "no_server": "Ange serveradressen i Inställningar",
   "no_service": "Ange dina Anki- eller Migaku-kortlekar i Inställningar",
   "to_review": "kort att repetera|kort att repetera",

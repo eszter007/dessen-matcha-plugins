@@ -2,6 +2,7 @@
   "flashcards": "Thẻ ghi nhớ",
   "no_decks": "Chưa có bộ thẻ",
   "setup_hint": "Đặt máy chủ và bộ thẻ Anki hoặc Migaku trong Cài đặt (góc trên phải), rồi đồng bộ.",
+  "no_decks_hint": "Thêm danh sách từ, hoặc thiết lập Anki hay Migaku trong Cài đặt (góc trên phải).",
   "no_server": "Đặt địa chỉ máy chủ trong Cài đặt",
   "no_service": "Đặt tên bộ thẻ Anki hoặc Migaku trong Cài đặt",
   "to_review": "thẻ cần ôn",

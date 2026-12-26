@@ -2,6 +2,7 @@
   "flashcards": "Karteikarten",
   "no_decks": "Noch keine Stapel",
   "setup_hint": "Server und Anki- oder Migaku-Stapel in den Einstellungen (oben rechts) festlegen, dann synchronisieren.",
+  "no_decks_hint": "Wortliste hinzufügen oder Anki oder Migaku in den Einstellungen (oben rechts) einrichten.",
   "no_server": "Serveradresse in den Einstellungen festlegen",
   "no_service": "Anki- oder Migaku-Stapel in den Einstellungen angeben",
   "to_review": "Karte zu wiederholen|Karten zu wiederholen",

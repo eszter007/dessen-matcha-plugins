@@ -2,6 +2,7 @@
   "flashcards": "抽認卡",
   "no_decks": "尚無牌組",
   "setup_hint": "請在設定（右上角）中設定伺服器與 Anki 或 Migaku 牌組，然後同步。",
+  "no_decks_hint": "請新增單字表，或在設定（右上角）中設定 Anki 或 Migaku。",
   "no_server": "請在設定中設定伺服器位址",
   "no_service": "請在設定中填寫 Anki 或 Migaku 牌組名稱",
   "to_review": "張待複習卡片",

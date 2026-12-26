@@ -151,7 +151,11 @@ impl DeckList {
         if self.rows() == 0 {
             let mid = (content_top() + h) / 2;
             gfx::text_centered(w / 2, mid - 40, UI12B, &tr("no_decks"), dsn::BLACK);
-            let msg = &tr(self.hint.unwrap_or("setup_hint"));
+            // Without a server a word list is as good a start; "no_server" is what a sync answers.
+            let msg = &tr(match self.hint {
+                Some("no_server") => "no_decks_hint",
+                hint => hint.unwrap_or("setup_hint"),
+            });
             for (i, l) in gfx::wrap(UI10, msg, w - 80).iter().enumerate().take(4) {
                 gfx::text_centered(w / 2, mid - 8 + i as i32 * UI10.line_h, UI10, l, dsn::BLACK);
             }

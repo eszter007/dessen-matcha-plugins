@@ -2,6 +2,7 @@
   "flashcards": "Flashcards",
   "no_decks": "No decks yet",
   "setup_hint": "Set the server and your Anki or Migaku decks in Settings (top right), then sync.",
+  "no_decks_hint": "Add a word list, or set up Anki or Migaku in Settings (top right).",
   "no_server": "Set the server address in Settings",
   "no_service": "Name your Anki or Migaku decks in Settings",
   "to_review": "card to review|cards to review",

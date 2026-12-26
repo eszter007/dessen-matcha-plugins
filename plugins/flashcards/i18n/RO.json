@@ -2,6 +2,7 @@
   "flashcards": "Cartonașe",
   "no_decks": "Încă niciun pachet",
   "setup_hint": "Setați serverul și pachetele Anki sau Migaku în Setări (dreapta sus), apoi sincronizați.",
+  "no_decks_hint": "Adăugați o listă de cuvinte sau configurați Anki ori Migaku în Setări (dreapta sus).",
   "no_server": "Setați adresa serverului în Setări",
   "no_service": "Indicați pachetele Anki sau Migaku în Setări",
   "to_review": "card de repetat|carduri de repetat|de carduri de repetat",

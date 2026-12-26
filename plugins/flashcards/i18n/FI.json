@@ -2,6 +2,7 @@
   "flashcards": "Kortit",
   "no_decks": "Ei vielä pakkoja",
   "setup_hint": "Aseta palvelin ja Anki- tai Migaku-pakkasi Asetuksissa (oikealla ylhäällä) ja synkronoi sitten.",
+  "no_decks_hint": "Lisää sanalista tai määritä Anki tai Migaku Asetuksissa (oikealla ylhäällä).",
   "no_server": "Aseta palvelimen osoite Asetuksissa",
   "no_service": "Nimeä Anki- tai Migaku-pakkasi Asetuksissa",
   "to_review": "kortti kerrattavana|korttia kerrattavana",

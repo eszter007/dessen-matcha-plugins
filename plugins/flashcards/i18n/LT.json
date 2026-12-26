@@ -2,6 +2,7 @@
   "flashcards": "Kortelės",
   "no_decks": "Kaladžių dar nėra",
   "setup_hint": "Nustatymuose (viršuje dešinėje) nurodykite serverį ir Anki ar Migaku kalades, tada sinchronizuokite.",
+  "no_decks_hint": "Pridėkite žodžių sąrašą arba nustatykite Anki ar Migaku Nustatymuose (viršuje dešinėje).",
   "no_server": "Nurodykite serverio adresą Nustatymuose",
   "no_service": "Nurodykite Anki ar Migaku kalades Nustatymuose",
   "to_review": "kortelė kartoti|kortelės kartoti|kortelių kartoti",

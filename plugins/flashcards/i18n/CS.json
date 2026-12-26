@@ -2,6 +2,7 @@
   "flashcards": "Kartičky",
   "no_decks": "Zatím žádné balíčky",
   "setup_hint": "Nastavte server a své balíčky Anki nebo Migaku v Nastavení (vpravo nahoře) a pak synchronizujte.",
+  "no_decks_hint": "Přidejte seznam slov, nebo nastavte Anki či Migaku v Nastavení (vpravo nahoře).",
   "no_server": "Nastavte adresu serveru v Nastavení",
   "no_service": "Zadejte balíčky Anki nebo Migaku v Nastavení",
   "to_review": "karta k opakování|karty k opakování|karet k opakování",

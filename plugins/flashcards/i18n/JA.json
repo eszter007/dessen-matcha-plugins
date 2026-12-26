@@ -2,6 +2,7 @@
   "flashcards": "単語カード",
   "no_decks": "デッキがありません",
   "setup_hint": "設定（右上）でサーバーとAnkiまたはMigakuのデッキを設定し、同期してください。",
+  "no_decks_hint": "単語リストを追加するか、設定（右上）でAnkiまたはMigakuを設定してください。",
   "no_server": "設定でサーバーアドレスを設定してください",
   "no_service": "設定でAnkiまたはMigakuのデッキ名を入力してください",
   "to_review": "枚の復習カード",

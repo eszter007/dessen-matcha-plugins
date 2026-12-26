@@ -2,6 +2,7 @@
   "flashcards": "Flashcards",
   "no_decks": "Ainda sem baralhos",
   "setup_hint": "Defina o servidor e seus baralhos Anki ou Migaku em Configurações (canto superior direito) e sincronize.",
+  "no_decks_hint": "Adicione uma lista de palavras ou configure o Anki ou o Migaku em Configurações (canto superior direito).",
   "no_server": "Defina o endereço do servidor em Configurações",
   "no_service": "Indique os baralhos Anki ou Migaku em Configurações",
   "to_review": "cartão para revisar|cartões para revisar",

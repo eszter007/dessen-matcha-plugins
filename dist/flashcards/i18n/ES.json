@@ -2,6 +2,7 @@
   "flashcards": "Tarjetas",
   "no_decks": "Aún no hay mazos",
   "setup_hint": "Configura el servidor y tus mazos de Anki o Migaku en Ajustes (arriba a la derecha) y sincroniza.",
+  "no_decks_hint": "Añade una lista de palabras o configura Anki o Migaku en Ajustes (arriba a la derecha).",
   "no_server": "Configura la dirección del servidor en Ajustes",
   "no_service": "Indica tus mazos de Anki o Migaku en Ajustes",
   "to_review": "tarjeta por repasar|tarjetas por repasar",

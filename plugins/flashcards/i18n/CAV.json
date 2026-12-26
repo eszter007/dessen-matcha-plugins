@@ -2,6 +2,7 @@
   "flashcards": "Targetes",
   "no_decks": "Encara no hi ha baralles",
   "setup_hint": "Configura el servidor i les baralles d'Anki o Migaku a Configuració (a dalt a la dreta) i sincronitza.",
+  "no_decks_hint": "Afig una llista de paraules, o configura Anki o Migaku a Configuració (a dalt a la dreta).",
   "no_server": "Configura l'adreça del servidor a Configuració",
   "no_service": "Indica les baralles d'Anki o Migaku a Configuració",
   "to_review": "targeta per repassar|targetes per repassar",

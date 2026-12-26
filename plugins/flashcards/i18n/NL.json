@@ -2,6 +2,7 @@
   "flashcards": "Flashcards",
   "no_decks": "Nog geen decks",
   "setup_hint": "Stel de server en je Anki- of Migaku-decks in bij Instellingen (rechtsboven) en synchroniseer.",
+  "no_decks_hint": "Voeg een woordenlijst toe, of stel Anki of Migaku in bij Instellingen (rechtsboven).",
   "no_server": "Stel het serveradres in bij Instellingen",
   "no_service": "Geef je Anki- of Migaku-decks op bij Instellingen",
   "to_review": "kaart te herhalen|kaarten te herhalen",

@@ -2,6 +2,7 @@
   "flashcards": "Kártyák",
   "no_decks": "Még nincs pakli",
   "setup_hint": "Állítsd be a szervert és az Anki- vagy Migaku-paklijaidat a Beállításokban (jobbra fent), majd szinkronizálj.",
+  "no_decks_hint": "Adj hozzá egy szólistát, vagy állítsd be az Ankit vagy a Migakut a Beállításokban (jobbra fent).",
   "no_server": "Add meg a szerver címét a Beállításokban",
   "no_service": "Add meg az Anki- vagy Migaku-paklijaidat a Beállításokban",
   "to_review": "ismétlendő kártya|ismétlendő kártya",

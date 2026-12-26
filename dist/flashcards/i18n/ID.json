@@ -2,6 +2,7 @@
   "flashcards": "Kartu Flash",
   "no_decks": "Belum ada dek",
   "setup_hint": "Atur server dan dek Anki atau Migaku di Pengaturan (kanan atas), lalu sinkronkan.",
+  "no_decks_hint": "Tambahkan daftar kata, atau atur Anki atau Migaku di Pengaturan (kanan atas).",
   "no_server": "Atur alamat server di Pengaturan",
   "no_service": "Isi nama dek Anki atau Migaku di Pengaturan",
   "to_review": "kartu untuk diulas",

@@ -2,6 +2,7 @@
   "flashcards": "Flashkort",
   "no_decks": "Ingen kortstokker ennå",
   "setup_hint": "Angi serveren og Anki- eller Migaku-kortstokkene i Innstillinger (øverst til høyre), og synkroniser.",
+  "no_decks_hint": "Legg til en ordliste, eller sett opp Anki eller Migaku i Innstillinger (øverst til høyre).",
   "no_server": "Angi serveradressen i Innstillinger",
   "no_service": "Angi Anki- eller Migaku-kortstokkene i Innstillinger",
   "to_review": "kort til repetisjon|kort til repetisjon",

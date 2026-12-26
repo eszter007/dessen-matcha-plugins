@@ -2,6 +2,7 @@
   "flashcards": "Kartlar",
   "no_decks": "Hələ dəstə yoxdur",
   "setup_hint": "Ayarlarda (yuxarı sağda) serveri və Anki və ya Migaku dəstələrini təyin edin, sonra sinxronlaşdırın.",
+  "no_decks_hint": "Söz siyahısı əlavə edin və ya Ayarlarda (yuxarı sağda) Anki və ya Migaku-nu qurun.",
   "no_server": "Ayarlarda server ünvanını təyin edin",
   "no_service": "Ayarlarda Anki və ya Migaku dəstələrini adlandırın",
   "to_review": "təkrar ediləcək kart|təkrar ediləcək kart",

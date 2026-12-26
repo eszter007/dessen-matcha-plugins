@@ -2,6 +2,7 @@
   "flashcards": "Kartice",
   "no_decks": "Še ni kompletov",
   "setup_hint": "V Nastavitvah (zgoraj desno) nastavite strežnik in svoje komplete Anki ali Migaku, nato sinhronizirajte.",
+  "no_decks_hint": "Dodajte seznam besed ali v Nastavitvah (zgoraj desno) nastavite Anki ali Migaku.",
   "no_server": "Nastavite naslov strežnika v Nastavitvah",
   "no_service": "Vnesite komplete Anki ali Migaku v Nastavitvah",
   "to_review": "kartica za ponovitev|kartici za ponovitev|kartice za ponovitev|kartic za ponovitev",
