@@ -1,6 +1,6 @@
 # Flashcards — user guide
 
-matcha's Flashcards as a Dessen plugin for CrossPoint: your Anki and Migaku decks, and the
+matcha's Flashcards as a Dessen plugin for matcha-reader and CrossPoint: your Anki and Migaku decks, and the
 words you mined in matcha, reviewed on the e-reader with FSRS-5 and synced back through
 [matcha-anki-server](https://github.com/eszter007/matcha-anki-server).
 
@@ -28,12 +28,12 @@ words you mined in matcha, reviewed on the e-reader with FSRS-5 and synced back 
 
 You need:
 
-- CrossPoint built with Dessen apps, and **Settings → Connectivity → Plugins** turned on
-  (see the [repository README](../../../README.md)).
-- A board with PSRAM: the plugin asks for 4 MB of app memory.
+- matcha-reader or CrossPoint firmware with Dessen 0.2, and plugins turned on (**Settings → System →
+  Plugins** in matcha-reader, **Settings → Connectivity → Plugins** in CrossPoint).
+- A board with PSRAM: the plugin uses 2.5 MB of app memory.
 - About 170 MB free on the SD card, almost all of it fonts.
-- [matcha-anki-server](https://github.com/eszter007/matcha-anki-server) running on your
-  network, connected to Anki (and to Migaku if you use it).
+- For Anki and Migaku decks: [matcha-anki-server](https://github.com/eszter007/matcha-anki-server)
+  running on your network, connected to Anki (and to Migaku if you use it).
 
 Copy [`dist/flashcards`](../../../dist/flashcards) to `/plugins/flashcards` on the SD card and
 restart the device. Flashcards shows up under **Home → Plugins**, and as a tab in the tab bar of
@@ -62,7 +62,7 @@ Under **Flashcards Sync**:
 | Migaku Server / Migaku Key | The same for Migaku |
 | Test Connection | Connects to each server and checks the key, without syncing |
 
-Text is typed on the firmware's keyboard. Then go back to the deck list and choose **Sync
+Text is typed on the firmware's keyboard. A key is readable while you type it; the list shows dots. Then go back to the deck list and choose **Sync
 Flashcards**. The first sync downloads every card and its pictures, which takes a while for a big
 deck; later syncs only fetch new cards.
 
@@ -212,7 +212,8 @@ Anki or Migaku decks), its progress and review history move to the new card, and
 leaves it out from then on. A word already in Anki (same word and sentence) is not added twice.
 Words matcha handed over itself are left out too.
 
-CrossPoint has no word lookup that could save words, so these files come from matcha.
+The files are read each time Flashcards opens, and need no server. CrossPoint cannot save words
+itself, but it reviews the files matcha wrote.
 
 ## Scheduling and vacation mode
 
@@ -283,7 +284,8 @@ In `/plugins/flashcards/`:
 |---|---|
 | `config.json` | The settings: `server`, `key`, `anki`, `migaku`, `minedTo`, `ankiServer`, `ankiKey`, `migakuServer`, `migakuKey`, `retention`, `newPerDay`, `maxInterval`, `vacation` |
 | `decks.json` | The decks the list shows |
-| `<deck>.json`, `.ids`, `.cards`, `.state`, `.log`, `.steps`, `.leeches` | Per deck: its preset, cards, card sides, progress, unsent reviews, learning steps, new leeches |
+| `<deck>.json`, `.ids`, `.sx`, `.s0`…, `.state`, `.log`, `.steps`, `.leeches`, `.due` | Per deck: its preset, cards, card sides and their index, progress, unsent reviews, learning steps, new leeches, today's counts |
+| `crash_report.txt` | Why the app closed, if it ever crashed |
 | `css-*.css`, `img-*.bit` | Note type styles and pictures |
 | `fonts/`, `hyph/`, `i18n/` | Fonts, hyphenation patterns, translations |
 

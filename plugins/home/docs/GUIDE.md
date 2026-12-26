@@ -1,6 +1,6 @@
 # Home
 
-matcha's Home screen as a CrossPoint home launcher.
+matcha's Home screen as a home launcher for matcha-reader and CrossPoint.
 
 <img src="img/home.png" width="320" alt="Home">
 
@@ -17,12 +17,16 @@ covers and the tab bar, and Confirm opens the selected item.
 ## Setup
 
 1. Copy `dist/home` to `/plugins/home` on the SD card.
-2. Turn on **Settings → Connectivity → Plugins**.
+2. Turn on plugins: **Settings → System → Plugins** in matcha-reader, **Settings →
+   Connectivity → Plugins** in CrossPoint. The app needs a board with PSRAM.
 3. Choose **Settings → Display → Home Launcher → Home**.
 
 To go back to CrossPoint's own Home, set Home Launcher to **Default**. If the
 launcher ever fails to start, hold **Back** and the device falls back to the
 built-in Home.
+
+If it says **No open book** and you do have books, open **Library** once: the firmware makes
+its book list there.
 
 Covers come from the firmware's thumbnail cache. The first time a book is
 shown, its cover takes a moment to make. Titles use the firmware's UI font, so

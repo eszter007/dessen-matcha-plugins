@@ -25,8 +25,7 @@ A book counts as finished when you leave it past its last page.
 ## Install
 
 Copy [`dist/insights`](../../../dist/insights) to `/plugins/insights` on the SD card and restart
-the device. It needs a CrossPoint build with Dessen app-event handlers (`feat/dessen-apps`,
-20 Nov 2026 or later) and the clock set.
+the device. It needs matcha-reader or CrossPoint firmware with Dessen 0.2, and the clock set.
 
 ## How it collects
 

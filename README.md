@@ -9,7 +9,7 @@
 | [Home](plugins/home) | matcha's Home as a home launcher: the book you are reading with its progress, the next six recent books as covers with New tabs, and matcha's tab bar. [User guide](plugins/home/docs/GUIDE.md) |
 | [Insights](plugins/insights) | matcha's Insights screen: streak, this week, books finished, days read, total time, longest streak, sessions, average session, month calendar, language tabs, and a page per book. [User guide](plugins/insights/docs/GUIDE.md) |
 | [Flashcards](plugins/flashcards) | matcha's Flashcards, in Rust: Anki and Migaku decks synced through [matcha-anki-server](https://github.com/eszter007/matcha-anki-server), reviewed with FSRS-5 and Anki's learning steps, burying, Easy Days and leeches. Anki cards keep their CSS; words mined in matcha show on its spine card and can be reviewed before they reach Anki, then handed over. 37 languages. [User guide](plugins/flashcards/docs/GUIDE.md) |
-| [Ticket](plugins/ticket) | matcha's end-of-book ticket: when you leave a book you read to the end, the cover and title on a torn ticket with a 読了 stamp and the start and finish dates, reading time and days on the stub, Home and Continue with the next book. [User guide](plugins/ticket/docs/GUIDE.md) |
+| [Ticket](plugins/ticket) | matcha's end-of-book ticket: when you finish a book, a flight ticket with the dates, reading time, days and sessions, or matcha's torn ticket with a 読了 stamp. Below it: Home, and Continue with the next book. [User guide](plugins/ticket/docs/GUIDE.md) |
 
 <p>
 <img src="plugins/home/docs/img/home.png" width="160" alt="Home">
@@ -28,15 +28,21 @@
 
 ## Requirements
 
-CrossPoint built with Dessen apps enabled (`${dessen_apps.build_flags}` and
-`${dessen_apps.lib_deps}` in the board's env), and **Settings → Connectivity →
-Plugins** turned on.
+matcha-reader or CrossPoint firmware with Dessen 0.2 apps, and plugins turned on
+(off by default): **Settings → System → Plugins** in matcha-reader, **Settings →
+Connectivity → Plugins** in CrossPoint.
+
+The apps in `dist/` and the firmware must come from a matching Dessen version:
+these are built for 0.2.0 (`dessen` submodule at 015fbc0). Home, Ticket and
+Flashcards need a board with PSRAM. Insights runs on every board.
 
 ## Install
 
 Copy a folder from [`dist/`](dist) to `/plugins/` on the SD card, then restart
 the device so the plugin's event subscription is picked up. It shows up under
 **Home → Plugins**.
+
+The [user guide](docs/USER_GUIDE.md) explains setup and use of all four apps.
 
 ## Build
 
@@ -85,11 +91,15 @@ the Noto CJK fonts from [notofonts/noto-cjk](https://github.com/notofonts/noto-c
 
 ## Notes for Dessen apps
 
-- `DSN_BITMAP_MASK` draws **clear** bits (FreeInk's icon convention), not set
-  bits as `dessen_abi.h` says.
 - Apps get 64 KB unless they ask for more (`APP_MEM_<plugin>` in the Makefile;
-  boards with PSRAM allow up to 4 MB), and `dsn_fs_read` reads whole files only.
-- `dsn_bitmap` refuses a bitmap that runs off the screen; crop it first.
+  boards with PSRAM allow up to 4 MB, others 128 KB). `dsn_fs_read` reads whole
+  files; `dsn_fs_read_at` reads a part of a bigger one.
+- The firmware draws the button hints: keep `hint_height` (from `dsn_device`)
+  free at the bottom and call `dsn_button_hints` before `dsn_refresh`. It is 0
+  on touch boards.
+- An app that draws its own back arrow gives its place to `dsn_back_button`; a
+  tap there then arrives as `DSN_EV_BACK`.
+- A crash in Flashcards is written to `crash_report.txt` in its folder.
 - Apps can only draw text upright and can't read the screen back. The ticket
   turns its text with the paper by drawing it itself, with matcha's UI fonts
   extracted by [`tools/matcha_fonts.py`](tools/matcha_fonts.py) (licences in
