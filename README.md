@@ -32,7 +32,7 @@ Dessen plugin support. They bring matcha's Home, Insights, Flashcards and Ticket
 [matcha-reader](https://github.com/eszter007/matcha-reader),
 [CrossPoint](https://github.com/crosspoint-reader/crosspoint-reader) or another CrossPoint fork,
 with support for Dessen 0.2 plugins, and plugins turned on
-(off by default): **Settings → System → Plugins** in matcha-reader, **Settings →
+(off by default): **Settings → Plugins → Use Plugins** in matcha-reader, **Settings →
 Connectivity → Plugins** in CrossPoint. Other forks can have the switch in another place.
 
 The apps in `dist/` and the firmware must come from a matching Dessen version:

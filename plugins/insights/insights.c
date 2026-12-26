@@ -12,6 +12,7 @@
 #include "dessen.h"
 #include "icons.h"
 #include "tabicons.h"
+#include "../../common/tabapps.h"
 
 #define MAX_DAYS 500
 #define MAX_BOOKS 40
@@ -783,6 +784,7 @@ static void drawBattery(int right, int y) {
   text(gx - 4 - tw - 2, ty < 0 ? 0 : ty, tw + 4, DSN_FONT_SMALL, DSN_ALIGN_RIGHT, 0, buf);
 }
 
+static int hasBar(void);
 static void drawThemeHeader(const char *title, int back) {
   const int top = bandTop(), tLH = dsn_line_height(DSN_FONT_TITLE);
   drawBattery(W - HDR_SIDE - 4, top);
@@ -803,7 +805,7 @@ static void drawThemeHeader(const char *title, int back) {
 // Header and language pills, drawn over the scrolled content.
 static void drawHeader(const char *title, int withTabs) {
   const int sLH = dsn_line_height(DSN_FONT_SMALL);
-  drawThemeHeader(title, !withTabs);
+  drawThemeHeader(title, !withTabs || !hasBar());
   int y = bandTop() + HDR_HEIGHT + 10;
   tabH = 0;
   if (!withTabs || nTabs <= 1) return;
@@ -875,38 +877,34 @@ static void drawBookPage(int *y) {
 // screen's tab filled (components/HomeTabBar.cpp). Library, Transfer and Settings open the firmware's
 // screens; Flashcards switches plugin with open_app (in this one's place). Dessen has no call for
 // Home itself: that tab closes the plugin.
-#define TAB_H 72     // the Cover Grid theme's coverGridTabBarHeight
-#define TAB_SIDE 18  // headerSidePadding: the outer icons line up with the header's corners
-enum { T_HOME, T_LIBRARY, T_TRANSFER, T_INSIGHTS, T_FLASHCARDS, T_SETTINGS };
-static int barTabs[6], nBar;
-static char flashcardsApp[48];
+enum { T_HOME, T_LIBRARY, T_TRANSFER, T_INSIGHTS, T_FLASHCARDS, T_PLUGINS, T_SETTINGS, T_COUNT };
+static int barTabs[T_COUNT], nBar;  // nBar 0: no tab bar, the page has a back arrow
+static char flashcardsApp[128];
 static int band = -1;  // the cursor's slot while it is in the tab bar
-static int appExists(const char *p) {
-  char one[1];
-  const int n = dsn_fs_read(p, slen(p), one, 1);
-  return n == DSN_ERR_TOO_BIG || n == 1;
-}
 static void setupBar(void) {
   nBar = 0;
+  placeBar();
+  if (!homeHasTabBar(scratch, sizeof scratch)) return;
   barTabs[nBar++] = T_HOME; barTabs[nBar++] = T_LIBRARY; barTabs[nBar++] = T_TRANSFER; barTabs[nBar++] = T_INSIGHTS;
-  if (appExists("/plugins/flashcards/app.bin")) { scpy(flashcardsApp, "/plugins/flashcards/app.bin", 48); barTabs[nBar++] = T_FLASHCARDS; }
+  if (findApp("flashcards", flashcardsApp, scratch, sizeof scratch)) barTabs[nBar++] = T_FLASHCARDS;
+  if (hasPluginsTab(scratch, sizeof scratch)) barTabs[nBar++] = T_PLUGINS;
   barTabs[nBar++] = T_SETTINGS;
 }
 static int hintH;    // the band the firmware's button hints take, 0 for none
-static int contentBottom(void) { return page == 0 ? H - TAB_H : H; }
-static int barStep(void) { return (W - 2 * TAB_SIDE) / nBar; }
+static int contentBottom(void) { return page == 0 && nBar ? barTop : H; }
+static int hasBar(void) { return nBar > 0; }
+static int barStep(void) { return barWidth / nBar; }
 static int insightsSlot(void) { return 3; }
 static void drawBar(void) {
-  static const unsigned char *const OUTLINE[6] = {TabHomeIcon, TabLibraryTabIcon, TabTransferTabIcon, TabStatsIcon,
-                                                  TabFlashcardsTabIcon, TabSettingsTabIcon};
-  static const unsigned char *const FILLED[6] = {TabHomeFilledIcon, TabLibraryTabFilledIcon, TabTransferTabFilledIcon,
-                                                 TabStatsFilledIcon, TabFlashcardsTabFilledIcon, TabSettingsTabFilledIcon};
-  const int top = H - TAB_H, step = barStep();
+  static const unsigned char *const OUTLINE[T_COUNT] = {
+      TabHomeIcon, TabLibraryTabIcon, TabTransferTabIcon, TabStatsIcon, TabFlashcardsTabIcon, TabPluginsTabIcon,
+      TabSettingsTabIcon};
+  const int top = barTop, step = barStep();
   dsn_fill(0, top, W, TAB_H, DSN_WHITE);
   for (int i = 0; i < nBar; i++) {
-    const int x = TAB_SIDE + i * step, t = barTabs[i];
+    const int x = barLeft + i * step, t = barTabs[i];
     if (i == band) dsn_stroke(x, top, step, TAB_H, DSN_BLACK, 4, 8, DSN_CORNERS_ALL);
-    dsn_bitmap(x + (step - 32) / 2, top + (TAB_H - 32) / 2, 32, 32, t == T_INSIGHTS ? FILLED[t] : OUTLINE[t], 128, 32, 32,
+    dsn_bitmap(x + (step - 32) / 2, top + (TAB_H - 32) / 2, 32, 32, t == T_INSIGHTS ? TabStatsFilledIcon : OUTLINE[t], 128, 32, 32,
                DSN_BITMAP_MASK, DSN_BITMAP_CENTER, DSN_BLACK, 0);
   }
 }
@@ -917,6 +915,7 @@ static int activateTab(int i) {
     case T_HOME: dsn_exit(0); break;
     case T_LIBRARY: dsn_open_home(DSN_HOME_LIBRARY); break;
     case T_TRANSFER: dsn_open_home(DSN_HOME_TRANSFER); break;
+    case T_PLUGINS: dsn_open_home(DSN_HOME_PLUGINS); break;
     case T_SETTINGS: dsn_open_home(DSN_HOME_SETTINGS); break;
     case T_FLASHCARDS: dsn_open_app(flashcardsApp, slen(flashcardsApp)); break;
     default: return 0;
@@ -941,7 +940,7 @@ static void draw(void) {
   dsn_fill(0, 0, W, headerBottom, DSN_WHITE);
   char tb[TITLE_MAX];
   drawHeader(page == 0 ? "Insights" : bookTitle(&books[openBook], tb), page == 0);
-  if (page == 0) drawBar();
+  if (page == 0 && nBar) drawBar();
   const char *hints = page == 0 ? "Back\nSelect\nUp\nDown" : "Back\n\nUp\nDown";
   if (hintH) dsn_fill(0, H, W, hintH, DSN_WHITE);  // scrolled content ends above the hints
   dsn_button_hints(hints, slen(hints));
@@ -1045,9 +1044,9 @@ int main(void) {
         break;
       case DSN_EV_NEXT:
         // Past the last book row (or the end of a page without books), Down moves into the tab bar.
-        if (page == 0 && bookSel >= 0) { if (bookSel + 1 < nRows) focusRow(bookSel + 1); else { bookSel = -1; band = insightsSlot(); } }
+        if (page == 0 && bookSel >= 0) { if (bookSel + 1 < nRows) focusRow(bookSel + 1); else if (nBar) { bookSel = -1; band = insightsSlot(); } }
         else if (page == 0 && scroll >= maxScroll && nRows) focusRow(0);
-        else if (page == 0 && scroll >= maxScroll) band = insightsSlot();
+        else if (page == 0 && nBar && scroll >= maxScroll) band = insightsSlot();
         else setScroll(scroll + 40);
         break;
       case DSN_EV_PREV:
@@ -1059,8 +1058,8 @@ int main(void) {
       case DSN_EV_SWIPE_DOWN: setScroll(scroll - pageH); break;
       case DSN_EV_TAP: {
         int x = DSN_EV_X(e), y = DSN_EV_Y(e);
-        if (page == 0 && y >= H - TAB_H) {
-          if (x >= TAB_SIDE) activateTab((x - TAB_SIDE) / barStep());
+        if (page == 0 && nBar && y >= barTop) {
+          if (x >= barLeft) activateTab((x - barLeft) / barStep());
           continue;
         } else if (tabH && y >= tabY && y < tabY + tabH) {
           for (int i = 0; i < nTabs; i++) if (tabX[i] >= 0 && x >= tabX[i] && x < tabX[i + 1]) tab = i;

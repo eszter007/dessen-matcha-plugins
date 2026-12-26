@@ -20,7 +20,7 @@ covers and the tab bar, and Confirm opens the selected item.
 ## Setup
 
 1. Copy `dist/home` to `/plugins/home` on the SD card.
-2. Turn on plugins: **Settings → System → Plugins** in matcha-reader, **Settings →
+2. Turn on plugins: **Settings → Plugins → Use Plugins** in matcha-reader, **Settings →
    Connectivity → Plugins** in CrossPoint. The app needs a board with PSRAM.
 3. Choose **Settings → Display → Home Launcher → Matcha**.
 

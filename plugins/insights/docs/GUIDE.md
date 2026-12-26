@@ -37,6 +37,8 @@ The reader reports each reading session (`reader.session`) and each time you lea
 plugin's folder, and Insights folds them into `stats.db` each time you open it. The firmware drops
 a full queue, so open Insights now and then.
 
-The [Ticket](../../ticket/docs/GUIDE.md) and [Flashcards](../../flashcards/docs/GUIDE.md) plugins
-share matcha's tab bar with it: Home, Library, Transfer, Insights, Flashcards and Settings. Tap a
-tab, or press Down past the last row to move into the bar, Up/Down to pick a tab and Confirm.
+When Home has matcha's tab bar (the Matcha launcher, or matcha-reader's built-in Home in the Cover
+Grid theme), Insights and [Flashcards](../../flashcards/docs/GUIDE.md) show it too: Home, Library,
+Transfer, Insights, Flashcards and Settings. Tap a tab, or press Down past the last row to move into
+the bar, Up/Down to pick a tab and Confirm. With any other Home there is no bar, and on a touch
+device a back arrow beside the title closes the app.

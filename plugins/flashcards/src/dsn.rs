@@ -40,14 +40,14 @@ pub fn wait_event() -> u32 { dsn_wait_event() }
 pub fn refresh() { dsn_refresh() }
 pub fn screen() -> (i32, i32) { let v = dsn_screen(); ((v >> 16) as i32, (v & 0xffff) as i32) }
 /// `hint_height`: the band along the bottom where the firmware draws button hints, 0 for none.
-pub struct Device { pub width: u16, pub height: u16, pub inset_top: u16, pub has_touch: bool, pub hint_height: u16 }
+pub struct Device { pub width: u16, pub height: u16, pub inset_top: u16, pub inset_bottom: u16, pub inset_left: u16, pub inset_right: u16, pub has_touch: bool, pub hint_height: u16 }
 pub fn device() -> Device {
     let mut b = [0u8; 32];
     dsn_device(&mut b);
     // u16 width, height, panel w/h, inset t/r/b/l, min_touch, then u8 has_touch, has_buttons,
     // orientation, has_psram, then u16 hint_height (dsn_device_info)
     let u = |i: usize| u16::from_le_bytes([b[i], b[i + 1]]);
-    Device { width: u(0), height: u(2), inset_top: u(8), has_touch: b[18] != 0, hint_height: u(22) }
+    Device { width: u(0), height: u(2), inset_top: u(8), inset_right: u(10), inset_bottom: u(12), inset_left: u(14), has_touch: b[18] != 0, hint_height: u(22) }
 }
 /// Starts a new screen: white, and without the last one's back arrow.
 pub fn clear() {
@@ -109,6 +109,7 @@ pub fn net_request(head: &str, body: &[u8], resp: &mut [u8]) -> i32 {
 pub fn battery() -> i32 { dsn_battery() }
 pub fn wifi_connect() -> i32 { dsn_wifi_connect() }
 pub const HOME_LIBRARY: i32 = 1;
+pub const HOME_PLUGINS: i32 = 2;
 pub const HOME_TRANSFER: i32 = 4;
 pub const HOME_SETTINGS: i32 = 5;
 /// Opens a firmware screen and ends the app (returns only if it could not).

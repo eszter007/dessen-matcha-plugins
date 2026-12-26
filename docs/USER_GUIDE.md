@@ -30,7 +30,7 @@ Dessen 0.2 plugins or newer.
 1. Download the apps you want from their [latest releases](../README.md), unzip them and copy the folders to
    `/plugins/` on the SD card, for example `/plugins/insights`. Flashcards needs about 170 MB, almost all of it fonts. The others need under 4 MB.
 2. Turn plugins on. They are off by default.
-   - matcha-reader: **Settings → System → Plugins**
+   - matcha-reader: **Settings → Plugins → Use Plugins**
    - CrossPoint: **Settings → Connectivity → Plugins**
    - Other forks: look for **Plugins** in the settings
 3. Restart the device. Insights and Ticket start to collect your reading only after a restart.
@@ -49,8 +49,13 @@ same folder, so do not delete the folder first.
 | Go back | Tap the arrow, or swipe right from the left edge | Back |
 | Leave the app | Go Home, as in the firmware | Hold Back for one second |
 
-Matcha, Insights and Flashcards have a tab bar at the bottom: Home, Library, Transfer, Insights, Flashcards and Settings.
-Insights and Flashcards are in it only when they are installed. With buttons, go down past the last item to reach the
+Matcha has a tab bar at the bottom: Home, Library, Transfer, Insights, Flashcards and Settings. Insights and Flashcards
+are in it only when they are installed. On matcha-reader, **Settings → Plugins → Show in Tab Bar** adds a Plugins tab
+before Settings (off by default). The Insights and Flashcards apps show the same bar when your Home has it: with
+Matcha as the Home Launcher, or on matcha-reader with the built-in Home in the Cover Grid theme. Without the Insights app, the
+Insights tab in Flashcards opens matcha-reader's own Insights; on a version that cannot do that, Flashcards has no
+tab bar. With any other Home they
+have no tab bar, and on a touch device a back arrow beside the title closes the app. With buttons, go down past the last item to reach the
 tab bar.
 
 ## Matcha

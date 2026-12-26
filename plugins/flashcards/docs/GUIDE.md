@@ -41,7 +41,12 @@ You need:
 
 Copy [`dist/flashcards`](../../../dist/flashcards) to `/plugins/flashcards` on the SD card and
 restart the device. Flashcards shows up under **Home → Plugins** (**Settings → Plugins** in
-matcha-reader's Cover Grid theme), and as a tab in the tab bar of the Insights and Flashcards plugins.
+matcha-reader's Cover Grid theme), and as a tab where Home has a tab bar (the Matcha launcher, or
+matcha-reader's built-in Home in the Cover Grid theme).
+
+Without the [Insights](../../insights/docs/GUIDE.md) app, the Insights tab opens matcha-reader's own
+Insights. Versions of matcha-reader that cannot do that show no tab bar in Flashcards until the Insights
+app is installed.
 
 ## Set up the sync
 
@@ -80,8 +85,10 @@ deck; later syncs only fetch new cards.
 The big number is everything due today across your decks; each row shows one deck's due and new
 cards for today. **Sync Flashcards** is the last row. A deck with nothing due does not open.
 
-Keys: Up and Down move, Confirm opens. Down past the last row moves into the tab bar (Home,
-Library, Transfer, Insights, Flashcards, Settings); Up/Down there pick a tab and Confirm switches.
+Keys: Up and Down move, Confirm opens. When Home has the tab bar (Home,
+Library, Transfer, Insights, Flashcards, Settings), it is here too: Down past the last row moves into
+it, Up/Down there pick a tab and Confirm switches. Without it, a back arrow beside the title closes
+the plugin on touch devices.
 Back closes the plugin.
 
 ## Reviewing

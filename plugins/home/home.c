@@ -5,11 +5,11 @@
 // Tap a cover to open it; Up/Down and Confirm do the same with buttons.
 #include "dessen.h"
 #include "tabicons.h"
+#include "../../common/tabapps.h"
 
 static int W, H, hasTouch, safeTop;
 
 static int slen(const char *s) { int n = 0; while (s[n]) n++; return n; }
-static void scpy(char *d, const char *s, int cap) { int i = 0; for (; s[i] && i < cap - 1; i++) d[i] = s[i]; d[i] = 0; }
 static char *utoa(unsigned v, char *p) {
   char t[12]; int n = 0;
   do { t[n++] = (char)('0' + v % 10); v /= 10; } while (v);
@@ -70,13 +70,12 @@ static int coverLen[MAX_BOOKS], coversLoaded;
 #define STRIP 20
 #define SIDE 18   // headerSidePadding
 #define INSET 6   // COVER_CELL_INSET
-#define TAB_H 72  // coverGridTabBarHeight
 static int coverW, coverH, rowGap, heroY, gridY, colX[COLS];
 static int bandTop(void) { return HDR_TOP > safeTop ? HDR_TOP - safeTop : 0; }
 
 static void layout(void) {
   const int top = bandTop() + STRIP + (hasTouch ? 16 : 8);
-  const int bottom = H - TAB_H - 8;
+  const int bottom = barTop - 8;
   rowGap = W / 100 > 4 ? W / 100 : 4;
   // Three equal cover rows (hero + two grid rows), every cover one size.
   const int rowH = (bottom - top - 2 * rowGap) / 3;
@@ -101,31 +100,28 @@ static void coverRect(int i, int *x, int *y) {
 // ---------------------------------------------------------------- tab bar
 // matcha's bar (components/HomeTabBar.cpp), Home filled. Library, Transfer and Settings open the
 // firmware's screens; Insights and Flashcards open their plugins, which come back here on exit.
-enum { T_HOME, T_LIBRARY, T_TRANSFER, T_INSIGHTS, T_FLASHCARDS, T_SETTINGS };
-static int barTabs[6], nBar;
-static char insightsApp[40], flashcardsApp[40];
-static int appExists(const char *p) {
-  char one[1];
-  const int n = dsn_fs_read(p, slen(p), one, 1);
-  return n == DSN_ERR_TOO_BIG || n == 1;
-}
+enum { T_HOME, T_LIBRARY, T_TRANSFER, T_INSIGHTS, T_FLASHCARDS, T_PLUGINS, T_SETTINGS, T_COUNT };
+static int barTabs[T_COUNT], nBar;
+static char insightsApp[128], flashcardsApp[128];
 static void setupBar(void) {
   nBar = 0;
+  placeBar();
   barTabs[nBar++] = T_HOME; barTabs[nBar++] = T_LIBRARY; barTabs[nBar++] = T_TRANSFER;
-  if (appExists("/plugins/insights/app.bin")) scpy(insightsApp, "/plugins/insights/app.bin", 40);
-  else if (appExists("/plugins/stats/app.bin")) scpy(insightsApp, "/plugins/stats/app.bin", 40);
-  if (insightsApp[0]) barTabs[nBar++] = T_INSIGHTS;
-  if (appExists("/plugins/flashcards/app.bin")) { scpy(flashcardsApp, "/plugins/flashcards/app.bin", 40); barTabs[nBar++] = T_FLASHCARDS; }
+  static char work[8192];
+  if (findApp("insights", insightsApp, work, sizeof work)) barTabs[nBar++] = T_INSIGHTS;
+  if (findApp("flashcards", flashcardsApp, work, sizeof work)) barTabs[nBar++] = T_FLASHCARDS;
+  if (hasPluginsTab(work, sizeof work)) barTabs[nBar++] = T_PLUGINS;
   barTabs[nBar++] = T_SETTINGS;
 }
-static int barStep(void) { return (W - 2 * SIDE) / nBar; }
+static int barStep(void) { return barWidth / nBar; }
 static void drawBar(int focus) {
-  static const unsigned char *const OUTLINE[6] = {TabHomeIcon, TabLibraryTabIcon, TabTransferTabIcon, TabStatsIcon,
-                                                  TabFlashcardsTabIcon, TabSettingsTabIcon};
-  const int top = H - TAB_H, step = barStep();
+  static const unsigned char *const OUTLINE[T_COUNT] = {
+      TabHomeIcon, TabLibraryTabIcon, TabTransferTabIcon, TabStatsIcon, TabFlashcardsTabIcon, TabPluginsTabIcon,
+      TabSettingsTabIcon};
+  const int top = barTop, step = barStep();
   dsn_fill(0, top, W, TAB_H, DSN_WHITE);
   for (int i = 0; i < nBar; i++) {
-    const int x = SIDE + i * step, t = barTabs[i];
+    const int x = barLeft + i * step, t = barTabs[i];
     if (i == focus) dsn_stroke(x, top, step, TAB_H, DSN_BLACK, 4, 8, DSN_CORNERS_ALL);
     dsn_bitmap(x + (step - 32) / 2, top + (TAB_H - 32) / 2, 32, 32, t == T_HOME ? TabHomeFilledIcon : OUTLINE[t], 128,
                32, 32, DSN_BITMAP_MASK, DSN_BITMAP_CENTER, DSN_BLACK, 0);
@@ -136,6 +132,7 @@ static void activateTab(int i) {
   switch (barTabs[i]) {
     case T_LIBRARY: dsn_open_home(DSN_HOME_LIBRARY); break;
     case T_TRANSFER: dsn_open_home(DSN_HOME_TRANSFER); break;
+    case T_PLUGINS: dsn_open_home(DSN_HOME_PLUGINS); break;
     case T_SETTINGS: dsn_open_home(DSN_HOME_SETTINGS); break;
     case T_INSIGHTS: dsn_open_app(insightsApp, slen(insightsApp)); break;
     case T_FLASHCARDS: dsn_open_app(flashcardsApp, slen(flashcardsApp)); break;
@@ -211,7 +208,7 @@ static void drawHeroText(void) {
 
 static void drawEmpty(void) {
   const int tLH = dsn_line_height(DSN_FONT_TITLE), bLH = dsn_line_height(DSN_FONT_BODY);
-  const int y = (H - TAB_H) / 2 - tLH;
+  const int y = barTop / 2 - tLH;
   text(SIDE, y, W - 2 * SIDE, DSN_FONT_TITLE, DSN_ALIGN_CENTER, DSN_TEXT_BOLD, "No open book", 1);
   text(SIDE, y + tLH + 8, W - 2 * SIDE, DSN_FONT_BODY, DSN_ALIGN_CENTER, 0, "Start reading below", 1);
   (void)bLH;
@@ -277,8 +274,8 @@ int main(void) {
     switch (DSN_EV_TYPE(e)) {
       case DSN_EV_TAP: {
         const int x = DSN_EV_X(e), y = DSN_EV_Y(e);
-        if (y >= H - TAB_H) {
-          if (x >= SIDE) activateTab((x - SIDE) / barStep());
+        if (y >= barTop) {
+          if (x >= barLeft) activateTab((x - barLeft) / barStep());
         } else {
           const int i = hitCover(x, y);
           if (i >= 0) openBook(i);

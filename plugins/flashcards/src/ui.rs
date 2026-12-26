@@ -3,7 +3,7 @@
 //! seal, and the sync's status lines.
 use crate::gfx::{self, Canvas, SMALL, UI10, UI10B, UI12, UI12B, CARD, CARDB, HERO_NUM, SERIF18B};
 use crate::store::{self, DeckSummary, Interval, Session};
-use crate::tabbar::{self, Bar, Tab};
+use crate::tabbar::{Bar, Tab};
 use crate::{dsn, fsrs, icons, sync};
 use crate::i18n::{tr, trf, count, Arg};
 use alloc::{format, string::String, vec::Vec};
@@ -141,12 +141,12 @@ impl DeckList {
         let (w, h) = screen();
         dsn::clear();
         gfx::set_script(gfx::detect_script(self.decks.iter().map(|d| d.label.as_str())));
-        header("flashcards");
+        header_with("flashcards", !self.bar.shown());
         self.row_ys.clear();
         let left = SIDE_PAD + ROW_INSET;
         let right = w - SIDE_PAD - ROW_INSET;
         let _ = h;
-        let h = tabbar::Bar::top();
+        let h = self.bar.top();
         self.draw_settings_icon();
         if self.rows() == 0 {
             let mid = (content_top() + h) / 2;
@@ -1084,7 +1084,7 @@ pub fn run() {
             }
             dsn::EV_BACK => return,
             // Down past the last row moves into the tab bar, on this screen's tab.
-            dsn::EV_NEXT if list.selected == rows - 1 => list.band = Some(list.bar.slot_of_current()),
+            dsn::EV_NEXT if list.selected == rows - 1 && list.bar.shown() => list.band = Some(list.bar.slot_of_current()),
             dsn::EV_NEXT | dsn::EV_SWIPE_UP => list.selected = (list.selected + 1).min(rows - 1),
             // Up from the first row reaches the settings icon beside the title.
             dsn::EV_PREV | dsn::EV_SWIPE_DOWN => list.selected = (list.selected - 1).max(-1),
