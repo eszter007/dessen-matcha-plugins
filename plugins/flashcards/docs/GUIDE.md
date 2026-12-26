@@ -265,7 +265,7 @@ The first five lines start with `#`. Copy them as they are: Anki needs them if y
 - **Do not change an ID later.** Your progress belongs to it.
 - Leave a column empty when you do not need it, but keep its comma.
 - Put `"` around a text that has a comma, a line break or a `"` in it. Write a `"` inside such a text as `""`.
-- After you change the file, open Flashcards again. The app loads the file again only when its size has changed.
+- After you change the file, open Flashcards again to see the change.
 - If you use the sync, your words move to Anki or Migaku like the words from matcha-reader.
 
 ## Scheduling and vacation mode

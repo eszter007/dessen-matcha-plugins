@@ -384,11 +384,7 @@ fn chunk_ids(b: &[u8]) -> Vec<u64> {
 
 /// image file name -> "img-<fnv>.bit" in the plugin folder.
 pub fn image_file(name: &str) -> String {
-    let mut h: u32 = 0x811c_9dc5;
-    for b in name.bytes() {
-        h = (h ^ b as u32).wrapping_mul(0x0100_0193);
-    }
-    format!("img-{:08x}.bit", h)
+    format!("img-{:08x}.bit", store::fnv1a(name.as_bytes()))
 }
 fn fetch_image(client: &mut Client, name: &str) {
     let file = image_file(name);

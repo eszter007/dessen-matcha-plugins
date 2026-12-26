@@ -138,7 +138,7 @@ pub fn import() {
         // Handed-over cards: their CSV ids, 8 bytes each.
         let handed = read_handed(lang);
         // Rebuilt only when the export or the handed-over list changed.
-        let stamp = format!("{}:{}", csv.len(), handed.len());
+        let stamp = format!("{}:{:08x}:{}", csv.len(), store::fnv1a(&csv), handed.len());
         if store::read_file(&format!("{}.src", key)).as_deref() == Some(stamp.as_bytes()) {
             continue;
         }

@@ -307,6 +307,9 @@ pub struct Mined {
     pub book: String,
     pub furigana: String,
 }
+/// FNV-1a, 32 bits.
+pub fn fnv1a(b: &[u8]) -> u32 { b.iter().fold(0x811c_9dc5, |h, &c| (h ^ c as u32).wrapping_mul(0x0100_0193)) }
+
 /// matcha's stripExportHtml: <b> to the given marks, <br> to the line break, the five entities.
 pub fn strip_export_html(html: &str, open: &str, close: &str, br: &str) -> String {
     const SWAPS: [(&str, usize); 9] = [("<b>", 0), ("</b>", 1), ("<br>", 2), ("<br/>", 2), ("&amp;", 3), ("&lt;", 4), ("&gt;", 5), ("&quot;", 6), ("&#39;", 7)];
