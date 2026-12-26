@@ -267,7 +267,7 @@ holding Back closes the plugin, and everything synced so far is kept.
 <img src="img/ui-ar-review.png" width="200" alt="Arabic, reviewing">
 </p>
 
-The plugin follows CrossPoint's language (Settings → Language), in all 37 of matcha's
+The plugin follows the firmware's language (Settings → Language), in all 37 of matcha's
 languages, with matcha's plural rules. Arabic, Hebrew and Persian mirror the layout: titles and
 labels on the right, Again on the right of the rating boxes.
 

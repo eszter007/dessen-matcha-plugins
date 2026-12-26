@@ -1,4 +1,4 @@
-//! The plugin's words in the firmware's language: CrossPoint keeps it in
+//! The plugin's words in the firmware's language, which it keeps in
 //! /.crosspoint/settings.json ("language": "DE", matcha's language codes), and the plugin folder
 //! holds i18n/<code>.json for each. A missing word falls back to English.
 use crate::store;

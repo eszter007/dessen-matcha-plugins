@@ -1,6 +1,6 @@
 # Insights — user guide
 
-matcha's Insights screen as a Dessen plugin for CrossPoint: how much and how often you read.
+matcha's Insights screen as a Dessen plugin for matcha-reader and CrossPoint: how much and how often you read.
 
 <p>
 <img src="img/insights.png" width="240" alt="Insights: streak, this week, totals">

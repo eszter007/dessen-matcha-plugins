@@ -21,7 +21,7 @@ covers and the tab bar, and Confirm opens the selected item.
    Connectivity → Plugins** in CrossPoint. The app needs a board with PSRAM.
 3. Choose **Settings → Display → Home Launcher → Home**.
 
-To go back to CrossPoint's own Home, set Home Launcher to **Default**. If the
+To go back to the built-in Home, set Home Launcher to **Default**. If the
 launcher ever fails to start, hold **Back** and the device falls back to the
 built-in Home.
 

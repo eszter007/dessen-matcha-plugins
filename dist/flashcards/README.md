@@ -16,7 +16,8 @@ then Flashcards Sync: enter the server address, its key and your Anki or
 Migaku decks. Back on the deck list, choose Sync Flashcards.
 
 Needs a board with PSRAM (2.5 MB of app memory) and about 170 MB on the SD card.
-The screens follow CrossPoint's language.
+It works with matcha-reader and CrossPoint firmware with Dessen 0.2.
+The screens follow the firmware's language.
 
 User guide with screenshots:
 https://github.com/eszter007/dessen-matcha-plugins/blob/main/plugins/flashcards/docs/GUIDE.md

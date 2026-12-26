@@ -1,8 +1,9 @@
 # dessen-matcha-plugins
 
-[matcha-reader](https://github.com/eszter007/matcha-reader) features ported to
-[CrossPoint](https://github.com/crosspoint-reader/crosspoint-reader) as
-[Dessen](https://github.com/Free-Ink/dessen) apps: SD-card plugins, no firmware fork.
+Apps for e-readers that run [matcha-reader](https://github.com/eszter007/matcha-reader) or
+[CrossPoint](https://github.com/crosspoint-reader/crosspoint-reader). All four work on both. They
+bring matcha's Home, Insights, Flashcards and Ticket screens to the SD card as
+[Dessen](https://github.com/Free-Ink/dessen) apps, so the firmware itself needs no changes.
 
 | Plugin | What it does |
 |---|---|
@@ -84,7 +85,7 @@ the Noto CJK fonts from [notofonts/noto-cjk](https://github.com/notofonts/noto-c
   the ideographs only Traditional Chinese uses.
 - `hyph/`: `python3 tools/matcha_hyph.py ../matcha-reader-migaku plugins/flashcards` (matcha's
   Liang patterns).
-- `i18n/`: one JSON file per language code CrossPoint stores (`/.crosspoint/settings.json`);
+- `i18n/`: one JSON file per language code the firmware stores (`/.crosspoint/settings.json`);
   `EN.json` is the source.
   `tools/anki_terms.py` (run with matcha-anki-server's Python, which has the `anki` package) puts
   Anki's own translations in where Anki has the term.
