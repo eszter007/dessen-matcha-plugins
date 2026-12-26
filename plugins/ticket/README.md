@@ -13,5 +13,5 @@ The numbers come from the Insights plugin, so install that too. Text is drawn
 with matcha's own UI fonts (in fonts/), so it turns with the ticket as in
 matcha. Lookups and saved sentences are not on the ticket.
 
-Works with matcha-reader and CrossPoint firmware with Dessen 0.2, on a board
-with PSRAM.
+Works with matcha-reader, CrossPoint and other CrossPoint forks with
+Dessen 0.2 plugin support, on a board with PSRAM.

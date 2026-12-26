@@ -1,8 +1,9 @@
 # Insights — user guide
 
 matcha's Insights screen as a Dessen plugin for
-[matcha-reader](https://github.com/eszter007/matcha-reader) and
-[CrossPoint](https://github.com/crosspoint-reader/crosspoint-reader): how much and how often you read.
+[matcha-reader](https://github.com/eszter007/matcha-reader),
+[CrossPoint](https://github.com/crosspoint-reader/crosspoint-reader) and other CrossPoint forks with
+Dessen plugin support: how much and how often you read.
 
 <p>
 <img src="img/insights.png" width="240" alt="Insights: streak, this week, totals">
@@ -27,7 +28,7 @@ A book counts as finished when you leave it past its last page.
 ## Install
 
 Copy [`dist/insights`](../../../dist/insights) to `/plugins/insights` on the SD card and restart
-the device. It needs matcha-reader or CrossPoint firmware with Dessen 0.2, and the clock set.
+the device. It needs matcha-reader, CrossPoint or another CrossPoint fork with Dessen 0.2 plugins, and the clock set.
 
 ## How it collects
 

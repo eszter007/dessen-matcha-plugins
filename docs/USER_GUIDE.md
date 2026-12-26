@@ -1,7 +1,8 @@
 # User guide
 
-Four apps for e-readers that run [matcha-reader](https://github.com/eszter007/matcha-reader) or
-[CrossPoint](https://github.com/crosspoint-reader/crosspoint-reader). Each one works on its own, but they are made to be
+Four apps for e-readers that run [matcha-reader](https://github.com/eszter007/matcha-reader),
+[CrossPoint](https://github.com/crosspoint-reader/crosspoint-reader) or another CrossPoint fork with Dessen plugin
+support. Each one works on its own, but they are made to be
 used together.
 
 <p>
@@ -22,14 +23,16 @@ The X3 and X4 have no PSRAM: only Insights runs there. The other apps appear in 
 
 ## Install
 
-You need [matcha-reader](https://github.com/eszter007/matcha-reader) or
-[CrossPoint](https://github.com/crosspoint-reader/crosspoint-reader) firmware with Dessen 0.2 or newer.
+You need [matcha-reader](https://github.com/eszter007/matcha-reader),
+[CrossPoint](https://github.com/crosspoint-reader/crosspoint-reader) or another CrossPoint fork, with support for
+Dessen 0.2 plugins or newer.
 
 1. Copy the folders you want from [`dist/`](../dist) to `/plugins/` on the SD card. For example, `dist/insights`
    becomes `/plugins/insights`. Flashcards needs about 170 MB, almost all of it fonts. The others need under 4 MB.
 2. Turn plugins on. They are off by default.
    - matcha-reader: **Settings → System → Plugins**
    - CrossPoint: **Settings → Connectivity → Plugins**
+   - Other forks: look for **Plugins** in the settings
 3. Restart the device. Insights and Ticket start to collect your reading only after a restart.
 4. Open an app from **Home → Plugins**.
 

@@ -1,8 +1,9 @@
 # Ticket — user guide
 
 matcha's end-of-book screen as a Dessen plugin for
-[matcha-reader](https://github.com/eszter007/matcha-reader) and
-[CrossPoint](https://github.com/crosspoint-reader/crosspoint-reader): when you finish a book, you get a ticket for it.
+[matcha-reader](https://github.com/eszter007/matcha-reader),
+[CrossPoint](https://github.com/crosspoint-reader/crosspoint-reader) and other CrossPoint forks with
+Dessen plugin support: when you finish a book, you get a ticket for it.
 There are two styles, a flight ticket (the default) and matcha's ticket torn in two.
 
 <p>
@@ -41,7 +42,7 @@ from Plugins to see the ticket of the last book you finished.
 
 Copy [`dist/ticket`](../../../dist/ticket) to `/plugins/ticket` on the SD card and restart the
 device. The numbers come from the [Insights](../../insights/docs/GUIDE.md) plugin, so install
-that too. It needs matcha-reader or CrossPoint firmware with Dessen 0.2, on a board with PSRAM.
+that too. It needs matcha-reader, CrossPoint or another CrossPoint fork with Dessen 0.2 plugins, on a board with PSRAM.
 
 Text is drawn with matcha's own fonts, so it turns with the ticket as in matcha; the stamps are
 pre-turned (`tools/make_stamps.py`). Lookups and saved sentences are not on the

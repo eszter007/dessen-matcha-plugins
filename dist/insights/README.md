@@ -9,8 +9,10 @@ the day you started and the day you finished.
 A book counts as finished when you leave it past its last page.
 
 Open it every dozen reading sessions or so: sessions wait in a small queue
-(4 KB) that the firmware drops if it overflows. Needs the clock set and
-matcha-reader or CrossPoint firmware with Dessen 0.2.
+(4 KB) that the firmware drops if it overflows. Needs the clock set.
+
+Works with matcha-reader, CrossPoint and other CrossPoint forks with
+Dessen 0.2 plugin support.
 
 Insights and Flashcards share matcha's tab bar at the bottom of the main page:
 Home, Library, Transfer, Insights, Flashcards (when installed) and Settings.

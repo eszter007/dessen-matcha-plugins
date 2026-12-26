@@ -1,8 +1,9 @@
 # Flashcards — user guide
 
 matcha's Flashcards as a Dessen plugin for
-[matcha-reader](https://github.com/eszter007/matcha-reader) and
-[CrossPoint](https://github.com/crosspoint-reader/crosspoint-reader): your Anki and Migaku decks, and the
+[matcha-reader](https://github.com/eszter007/matcha-reader),
+[CrossPoint](https://github.com/crosspoint-reader/crosspoint-reader) and other CrossPoint forks with
+Dessen plugin support: your Anki and Migaku decks, and the
 words you mined in matcha, reviewed on the e-reader with FSRS-5 and synced back through
 [matcha-anki-server](https://github.com/eszter007/matcha-anki-server).
 
@@ -30,7 +31,7 @@ words you mined in matcha, reviewed on the e-reader with FSRS-5 and synced back 
 
 You need:
 
-- matcha-reader or CrossPoint firmware with Dessen 0.2, and plugins turned on (**Settings → System →
+- matcha-reader, CrossPoint or another CrossPoint fork with Dessen 0.2 plugins, and plugins turned on (**Settings → System →
   Plugins** in matcha-reader, **Settings → Connectivity → Plugins** in CrossPoint).
 - A board with PSRAM: the plugin uses 2.5 MB of app memory.
 - About 170 MB free on the SD card, almost all of it fonts.

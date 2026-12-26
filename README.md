@@ -1,8 +1,8 @@
 # dessen-matcha-plugins
 
-Apps for e-readers that run [matcha-reader](https://github.com/eszter007/matcha-reader) or
-[CrossPoint](https://github.com/crosspoint-reader/crosspoint-reader). All four work on both. They
-bring matcha's Home, Insights, Flashcards and Ticket screens to the SD card as
+Apps for e-readers that run [matcha-reader](https://github.com/eszter007/matcha-reader),
+[CrossPoint](https://github.com/crosspoint-reader/crosspoint-reader) or another CrossPoint fork with
+Dessen plugin support. They bring matcha's Home, Insights, Flashcards and Ticket screens to the SD card as
 [Dessen](https://github.com/Free-Ink/dessen) apps, so the firmware itself needs no changes.
 
 | Plugin | What it does |
@@ -29,11 +29,11 @@ bring matcha's Home, Insights, Flashcards and Ticket screens to the SD card as
 
 ## Requirements
 
-[matcha-reader](https://github.com/eszter007/matcha-reader) or
-[CrossPoint](https://github.com/crosspoint-reader/crosspoint-reader) firmware with
-Dessen 0.2 apps, and plugins turned on
+[matcha-reader](https://github.com/eszter007/matcha-reader),
+[CrossPoint](https://github.com/crosspoint-reader/crosspoint-reader) or another CrossPoint fork,
+with support for Dessen 0.2 plugins, and plugins turned on
 (off by default): **Settings → System → Plugins** in matcha-reader, **Settings →
-Connectivity → Plugins** in CrossPoint.
+Connectivity → Plugins** in CrossPoint. Other forks can have the switch in another place.
 
 The apps in `dist/` and the firmware must come from a matching Dessen version:
 these are built for 0.2.0 (`dessen` submodule at 015fbc0). Home, Ticket and

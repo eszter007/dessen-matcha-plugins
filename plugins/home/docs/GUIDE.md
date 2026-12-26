@@ -1,8 +1,9 @@
 # Home
 
 matcha's Home screen as a home launcher for
-[matcha-reader](https://github.com/eszter007/matcha-reader) and
-[CrossPoint](https://github.com/crosspoint-reader/crosspoint-reader).
+[matcha-reader](https://github.com/eszter007/matcha-reader),
+[CrossPoint](https://github.com/crosspoint-reader/crosspoint-reader) and other CrossPoint forks with
+Dessen plugin support.
 
 <img src="img/home.png" width="320" alt="Home">
 
