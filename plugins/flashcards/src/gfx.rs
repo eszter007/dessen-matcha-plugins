@@ -12,9 +12,6 @@ pub struct Canvas {
 }
 
 impl Canvas {
-    pub fn get(&self, x: i32, y: i32) -> bool {
-        x >= 0 && y >= 0 && x < self.w && y < self.h && self.b[y as usize * self.stride + (x >> 5) as usize] & (0x8000_0000 >> (x & 31)) != 0
-    }
     /// The ink grown a pixel to the right: matcha's bold for a face that has no bold cut.
     pub fn embolden(&mut self) {
         for v in self.b.chunks_mut(self.stride) {
@@ -30,9 +27,15 @@ impl Canvas {
     pub fn turned_ccw(&self) -> Canvas {
         let mut out = Canvas::new(self.h, self.w);
         for y in 0..self.h {
-            for x in 0..self.w {
-                if self.get(x, y) {
-                    out.set(y, self.w - 1 - x);
+            let row = &self.b[y as usize * self.stride..(y as usize + 1) * self.stride];
+            for (k, &word) in row.iter().enumerate() {
+                let mut v = word;
+                while v != 0 {
+                    let x = k as i32 * 32 + v.leading_zeros() as i32;
+                    v &= !(0x8000_0000u32 >> (x & 31));
+                    if x < self.w {
+                        out.set(y, self.w - 1 - x);
+                    }
                 }
             }
         }
@@ -42,16 +45,16 @@ impl Canvas {
     pub fn ink_box(&self) -> Option<(i32, i32, i32, i32)> {
         let (mut x0, mut y0, mut x1, mut y1) = (self.w, self.h, -1, -1);
         for y in 0..self.h {
-            for x in 0..self.w {
-                if self.get(x, y) {
-                    x0 = x0.min(x);
-                    x1 = x1.max(x);
-                    y0 = y0.min(y);
-                    y1 = y1.max(y);
-                }
-            }
+            let row = &self.b[y as usize * self.stride..(y as usize + 1) * self.stride];
+            let Some(first) = row.iter().position(|&v| v != 0) else { continue };
+            let last = row.iter().rposition(|&v| v != 0).unwrap();
+            x0 = x0.min(first as i32 * 32 + row[first].leading_zeros() as i32);
+            x1 = x1.max(last as i32 * 32 + 31 - row[last].trailing_zeros() as i32);
+            y0 = y0.min(y);
+            y1 = y1.max(y);
         }
-        (x1 >= 0).then(|| (x0, y0, x1 - x0 + 1, y1 - y0 + 1))
+        x1 = x1.min(self.w - 1);
+        (y1 >= 0).then(|| (x0, y0, x1 - x0 + 1, y1 - y0 + 1))
     }
     pub fn fill_disk(&mut self, cx: i32, cy: i32, r: i32) {
         for dy in -r..=r {
@@ -75,28 +78,47 @@ impl Canvas {
             self.b[y as usize * self.stride + (x >> 5) as usize] |= 0x8000_0000 >> (x & 31);
         }
     }
-    /// ORs up to 24 bits starting at bit `k` of a glyph bitmap into row y at x.
-    fn or_bits(&mut self, x: i32, y: i32, bits: &[u8], k: usize, n: usize) {
-        if y < 0 || y >= self.h || n == 0 || x <= -32 || x >= self.w {
-            return;
-        }
-        let byte = |i: usize| -> u32 { *bits.get(i).unwrap_or(&0) as u32 };
-        let p = k >> 3;
-        let mut v = (byte(p) << 24 | byte(p + 1) << 16 | byte(p + 2) << 8 | byte(p + 3)) << (k & 7);
-        v &= !0u32 << (32 - n);
-        let mut x = x;
-        if x < 0 {
-            v <<= -x;
-            x = 0;
-        }
-        let row = y as usize * self.stride;
-        let i = (x >> 5) as usize;
-        let o = (x & 31) as u32;
-        if i < self.stride {
-            self.b[row + i] |= v >> o;
-        }
-        if o != 0 && i + 1 < self.stride {
-            self.b[row + i + 1] |= v << (32 - o);
+    /// ORs a glyph's bitmap (rows packed without padding) in with its top-left at (x, y).
+    fn or_glyph(&mut self, x: i32, y: i32, g: &Glyph) {
+        let (y0, y1) = (y.max(0), (y + g.h as i32).min(self.h));
+        let w = g.w as usize;
+        // Up to 24 pixels of every row at a time, down the glyph.
+        let mut part = 0;
+        while part < w {
+            let n = (w - part).min(24);
+            let mut px = x + part as i32;
+            let mut skip = 0;
+            if px < 0 {
+                skip = -px as u32;
+                px = 0;
+            }
+            let i = (px >> 5) as usize;
+            if skip >= 32 || i >= self.stride {
+                part += 24;
+                continue;
+            }
+            let o = (px & 31) as u32;
+            let mask = !0u32 << (32 - n);
+            let spill = o as usize + n > 32 && i + 1 < self.stride;
+            let mut k = (y0 - y) as usize * w + part;
+            let mut at = y0 as usize * self.stride + i;
+            for _ in y0..y1 {
+                let p = k >> 3;
+                let v = match g.bits.get(p..p + 4) {
+                    Some(b) => u32::from_be_bytes([b[0], b[1], b[2], b[3]]),
+                    None => (0..4).fold(0, |v, j| v << 8 | *g.bits.get(p + j).unwrap_or(&0) as u32),
+                };
+                let v = (v << (k & 7) & mask) << skip;
+                if v != 0 {
+                    self.b[at] |= v >> o;
+                    if spill {
+                        self.b[at + 1] |= v << (32 - o);
+                    }
+                }
+                k += w;
+                at += self.stride;
+            }
+            part += 24;
         }
     }
 }
@@ -114,31 +136,36 @@ pub fn blit(c: &Canvas, x: i32, y: i32, color: u32) {
     if w <= 0 || h <= 0 {
         return;
     }
-    let bs = ((w + 7) / 8) as usize;
-    let mut out = vec![0u8; bs * h as usize];
     let off = ((x0 - x) & 31) as u32;
     let k0 = ((x0 - x) >> 5) as usize;
-    for r in 0..h as usize {
-        let src = &c.b[(r + (y0 - y) as usize) * c.stride + k0..(r + (y0 - y) as usize + 1) * c.stride];
-        let o = &mut out[r * bs..(r + 1) * bs];
-        let mut i = 0;
-        let mut wi = 0;
-        while i < bs {
-            let mut v = src[wi] << off;
-            if off != 0 && wi + 1 < src.len() {
-                v |= src[wi + 1] >> (32 - off);
+    let words = ((w + 31) / 32) as usize;
+    // Sent as whole words, no ink in the ones' spare pixels, where those still are on the screen.
+    let wide = words as i32 * 32;
+    let fits = x0 + wide <= sw;
+    let bs = ((w + 7) / 8) as usize;
+    let mut out: Vec<u32> = Vec::with_capacity(words * h as usize);
+    let first = (y0 - y) as usize;
+    for src in c.b.chunks_exact(c.stride).skip(first).take(h as usize) {
+        for i in k0..k0 + words {
+            let mut v = src.get(i).copied().unwrap_or(0) << off;
+            if off != 0 {
+                v |= src.get(i + 1).copied().unwrap_or(0) >> (32 - off);
             }
-            let v = !v;
-            for shift in [24, 16, 8, 0] {
-                if i < bs {
-                    o[i] = (v >> shift) as u8;
-                    i += 1;
-                }
-            }
-            wi += 1;
+            out.push((!v).to_be());
         }
     }
-    dsn::bitmap(x0, y0, w, h, &out, dsn::BITMAP_MASK, color);
+    let bytes = unsafe { core::slice::from_raw_parts_mut(out.as_mut_ptr() as *mut u8, out.len() * 4) };
+    if fits {
+        dsn::bitmap(x0, y0, wide, h, bytes, dsn::BITMAP_MASK, color);
+        return;
+    }
+    // At the right edge: rows closed up to the bytes they need.
+    if bs != words * 4 {
+        for r in 1..h as usize {
+            bytes.copy_within(r * words * 4..r * words * 4 + bs, r * bs);
+        }
+    }
+    dsn::bitmap(x0, y0, w, h, &bytes[..bs * h as usize], dsn::BITMAP_MASK, color);
 }
 
 // ---------------------------------------------------------------- fonts
@@ -238,8 +265,7 @@ pub const SERIF12B: Style = Style { face: N12B, fallback: [J12, C12], bold: true
 pub const SERIF12I: Style = Style { face: N12I, fallback: [J12, C12], bold: false, line_h: 34 };
 // The CJK face alone, for glyphs that are measured and placed one by one.
 pub const CJK14: Style = Style { face: K14, fallback: [J12, C12], bold: false, line_h: 40 };
-// The spine's word: Noto Serif Bold at 40 pt, and Noto Serif CJK Bold at 36 pt (big blocks, read
-// only for the word and let go after it with forget_spine).
+// The spine's word: Noto Serif Bold at 40 pt, and Noto Serif CJK Bold at 36 pt.
 pub const SPINE: Style = Style { face: SP, fallback: [SPK, SPK], bold: true, line_h: 107 };
 /// A card's language, read from its text: CJK faces come in a cut per language, as the shapes of
 /// many characters differ between them.
@@ -272,11 +298,6 @@ pub fn spine_cjk(sc: Script, ruby: bool) -> Style {
     };
     Style { face, fallback: [face, face], bold: true, line_h: if face == SPMJ { 81 } else { 104 } }
 }
-/// Lets go of the spine faces' big blocks once the word is drawn.
-pub fn forget_spine() {
-    let blocks = unsafe { &mut *core::ptr::addr_of_mut!(BLOCKS) };
-    blocks.retain(|b| !matches!(b.face, SPK | SPMJ | SPKJ | SPKT | SPKK | K32 | K32J | K32T | K32K));
-}
 /// Whether `c` is an ideograph only Traditional Chinese uses (fonts/tc.bin: Big5, not GB2312).
 pub fn traditional_only(c: char) -> bool {
     let cp = c as u32;
@@ -299,65 +320,137 @@ pub const CJK12: Style = Style { face: J12, fallback: [C12, C12], bold: false, l
 struct Block {
     face: u8,
     blk: u8,
-    data: Option<Vec<u8>>,
+    cp: u32,               // a single glyph's bitmap, or WHOLE for a font block or its index
+    data: Option<Vec<u8>>, // None: the face has no such block
+    used: u32,             // when it was last looked in (USE_CLOCK)
 }
+const WHOLE: u32 = u32::MAX;
+static mut USE_CLOCK: u32 = 0;
 static mut BLOCKS: Vec<Block> = Vec::new();
-const BLOCKS_MAX: usize = 256 * 1024;
-/// Lets go of the loaded glyph blocks once they pass BLOCKS_MAX (they are read again when
-/// needed). Only between cards and screens: a glyph drawn earlier points into its block.
+const BLOCKS_MAX: usize = 384 * 1024;
+/// Lets go of the glyph data used longest ago until the rest fits in BLOCKS_MAX (it is read again
+/// when needed). Only between cards and screens: a glyph being drawn points into it.
 pub fn trim_glyph_cache() {
     let blocks = unsafe { &mut *core::ptr::addr_of_mut!(BLOCKS) };
-    let size: usize = blocks.iter().map(|b| b.data.as_ref().map_or(0, |d| d.len())).sum();
-    if size > BLOCKS_MAX {
-        *blocks = Vec::new();
+    let mut size: usize = blocks.iter().map(|b| b.data.as_ref().map_or(0, |d| d.len())).sum();
+    if size <= BLOCKS_MAX {
+        return;
     }
+    blocks.sort_unstable_by_key(|b| b.used);
+    let mut drop = 0;
+    while size > BLOCKS_MAX && drop < blocks.len() {
+        size -= blocks[drop].data.as_ref().map_or(0, |d| d.len());
+        drop += 1;
+    }
+    blocks.drain(..drop);
+    // Glyphs point into the blocks: the ones that went are forgotten with them.
+    unsafe { (*core::ptr::addr_of_mut!(GLYPHS)).iter_mut().for_each(|g| *g = None) };
 }
 
-fn block(face: u8, blk: u8) -> Option<&'static [u8]> {
+/// Glyph data by face, block and `cp`, read with `load` the first time.
+fn cached(face: u8, blk: u8, cp: u32, load: impl FnOnce() -> Option<Vec<u8>>) -> Option<&'static [u8]> {
     // Single-threaded app: the cache is only touched from here.
     let blocks = unsafe { &mut *core::ptr::addr_of_mut!(BLOCKS) };
-    if let Some(b) = blocks.iter().find(|b| b.face == face && b.blk == blk) {
-        return b.data.as_deref().map(|d| unsafe { core::slice::from_raw_parts(d.as_ptr(), d.len()) });
-    }
-    let path = crate::store::path(&alloc::format!("fonts/{}/{:02x}.bin", face_dir(face), blk));
-    let data = crate::store::read(&path).filter(|d| d.len() > 2);
-    blocks.push(Block { face, blk, data });
-    blocks.last().unwrap().data.as_deref().map(|d| unsafe { core::slice::from_raw_parts(d.as_ptr(), d.len()) })
+    let now = unsafe { USE_CLOCK += 1; USE_CLOCK };
+    let i = match blocks.iter().position(|b| b.blk == blk && b.face == face && b.cp == cp) {
+        Some(i) => i,
+        None => {
+            blocks.push(Block { face, blk, cp, data: load(), used: now });
+            blocks.len() - 1
+        }
+    };
+    blocks[i].used = now;
+    blocks[i].data.as_deref().map(|d| unsafe { core::slice::from_raw_parts(d.as_ptr(), d.len()) })
 }
 
+#[derive(Clone, Copy)]
 struct Glyph {
-    w: usize,
-    h: usize,
-    adv: i32,
-    left: i32,
-    top: i32,
+    w: u8,
+    h: u8,
+    adv: i16, // in 1/16 pixels
+    left: i16,
+    top: i16,
     bits: &'static [u8],
 }
+/// Glyphs looked up lately, by face and code point (misses too): a lookup is then one compare
+/// instead of a block search and a binary search. Emptied when glyph blocks are let go.
+const GLYPH_SLOTS: usize = 512;
+static mut GLYPHS: [Option<(u8, u32, Option<Glyph>)>; GLYPH_SLOTS] = [None; GLYPH_SLOTS];
 fn glyph_in(face: u8, cp: u32) -> Option<Glyph> {
+    let slot = ((cp.wrapping_mul(0x9E37_79B1) >> 7) as usize ^ face as usize * 31) % GLYPH_SLOTS;
+    let cache = unsafe { &mut *core::ptr::addr_of_mut!(GLYPHS) };
+    if let Some((f, c, g)) = &cache[slot] {
+        if *f == face && *c == cp {
+            return *g;
+        }
+    }
+    let g = glyph_lookup(face, cp);
+    cache[slot] = Some((face, cp, g));
+    g
+}
+/// Faces whose glyphs are read one by one: the CJK ones, 50 KB a block in the text sizes and up to
+/// 173 KB in the large ones, of which a card needs a glyph or two. The text sizes' kana are read
+/// whole, as a Japanese card needs most of them.
+fn by_glyph(face: u8, blk: u8) -> bool {
+    match face {
+        SPK | SPMJ | SPKJ | SPKT | SPKK | K32 | K32J | K32T | K32K => true,
+        K14 | K14J | K14T | K14K | K20 | K20J | K20T | K20K => blk != 0x30,
+        _ => false,
+    }
+}
+const ENTRY: usize = 14;
+fn glyph_lookup(face: u8, cp: u32) -> Option<Glyph> {
     if cp > 0xFFFF {
         return None;
     }
-    let b = block(face, (cp >> 8) as u8)?;
-    let n = u16::from_le_bytes([b[0], b[1]]) as usize;
+    let blk = (cp >> 8) as u8;
+    let path = || crate::store::path(&alloc::format!("fonts/{}/{:02x}.bin", face_dir(face), blk));
+    let single = by_glyph(face, blk);
+    let b = cached(face, blk, WHOLE, || {
+        if !single {
+            return crate::store::read(&path()).filter(|d| d.len() > 2);
+        }
+        // The index alone: the count and at most 256 entries.
+        let mut d = crate::store::uninit(2 + 256 * ENTRY);
+        let n = dsn::fs_read_at(&path(), 0, &mut d);
+        if n <= 2 {
+            return None;
+        }
+        d.truncate((n as usize).min(2 + u16::from_le_bytes([d[0], d[1]]) as usize * ENTRY));
+        d.shrink_to_fit();
+        Some(d)
+    })?;
+    let n = (u16::from_le_bytes([b[0], b[1]]) as usize).min((b.len() - 2) / ENTRY);
     let want = (cp & 0xff) as u16;
-    let (mut lo, mut hi) = (0isize, n as isize - 1);
-    while lo <= hi {
-        let mid = ((lo + hi) / 2) as usize;
-        let e = &b[2 + mid * 14..2 + mid * 14 + 14];
+    let (mut lo, mut hi) = (0, n);
+    while lo < hi {
+        let mid = (lo + hi) / 2;
+        let e = &b[2 + mid * ENTRY..2 + (mid + 1) * ENTRY];
         let have = u16::from_le_bytes([e[0], e[1]]);
         if have < want {
-            lo = mid as isize + 1;
+            lo = mid + 1;
         } else if have > want {
-            hi = mid as isize - 1;
+            hi = mid;
         } else {
-            let off = 2 + n * 14 + u32::from_le_bytes([e[10], e[11], e[12], e[13]]) as usize;
+            let (w, h) = (e[2] as usize, e[3] as usize);
+            let off = 2 + n * ENTRY + u32::from_le_bytes([e[10], e[11], e[12], e[13]]) as usize;
+            let bits = if single {
+                cached(face, blk, cp, || {
+                    let mut d = crate::store::uninit((w * h + 7) / 8);
+                    let got = if d.is_empty() { 0 } else { dsn::fs_read_at(&path(), off, &mut d) };
+                    d.truncate(got.max(0) as usize);
+                    Some(d)
+                })?
+            } else {
+                &b[off.min(b.len())..]
+            };
             return Some(Glyph {
-                w: e[2] as usize,
-                h: e[3] as usize,
-                adv: u16::from_le_bytes([e[4], e[5]]) as i32,
-                left: i16::from_le_bytes([e[6], e[7]]) as i32,
-                top: i16::from_le_bytes([e[8], e[9]]) as i32,
-                bits: &b[off.min(b.len())..],
+                w: e[2],
+                h: e[3],
+                adv: i16::from_le_bytes([e[4], e[5]]),
+                left: i16::from_le_bytes([e[6], e[7]]),
+                top: i16::from_le_bytes([e[8], e[9]]),
+                bits,
             });
         }
     }
@@ -461,7 +554,7 @@ fn text_width_raw(st: Style, s: &str) -> i32 {
     let mut extra = 0;
     for c in s.chars() {
         if let Some((g, fb)) = glyph(st, c) {
-            acc += g.adv;
+            acc += g.adv as i32;
             extra = (fb && st.bold) as i32;
         }
     }
@@ -473,21 +566,13 @@ pub fn draw_text(c: &mut Canvas, x: i32, y: i32, st: Style, s: &str) {
     let mut acc = 0;
     for ch in s.chars() {
         let Some((g, fb)) = glyph(st, ch) else { continue };
-        let gx = x + ((acc + 8) >> 4) + g.left;
-        let gy = y + face_asc(st.face) - g.top;
-        for yy in 0..g.h {
-            let mut part = 0;
-            while part < g.w {
-                let n = (g.w - part).min(24);
-                let k = yy * g.w + part;
-                c.or_bits(gx + part as i32, gy + yy as i32, g.bits, k, n);
-                if fb && st.bold {
-                    c.or_bits(gx + part as i32 + 1, gy + yy as i32, g.bits, k, n);
-                }
-                part += 24;
-            }
+        let gx = x + ((acc + 8) >> 4) + g.left as i32;
+        let gy = y + face_asc(st.face) - g.top as i32;
+        c.or_glyph(gx, gy, &g);
+        if fb && st.bold {
+            c.or_glyph(gx + 1, gy, &g);
         }
-        acc += g.adv;
+        acc += g.adv as i32;
     }
 }
 

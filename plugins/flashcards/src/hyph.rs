@@ -374,8 +374,11 @@ pub fn break_offsets(word: &str, lang: &str) -> Vec<(usize, bool)> {
 /// The language when the text tells it (letters only one language uses, or two of its common
 /// words); None for a short text that could be anything.
 pub fn guess_lang_sure(text: &str) -> Option<&'static str> {
-    let has = |set: &str| text.chars().any(|c| set.contains(c));
-    let cyr = text.chars().any(|c| is_cyrillic(c as u32));
+    // Every letter looked for is outside ASCII, so only the text's other characters are compared
+    // (and one by one: str::contains sets up a whole string search per call).
+    let marked: Vec<char> = text.chars().filter(|c| !c.is_ascii()).collect();
+    let has = |set: &str| marked.iter().any(|&c| set.chars().any(|s| s == c));
+    let cyr = marked.iter().any(|&c| is_cyrillic(c as u32));
     if cyr {
         return Some(if has("іїєґІЇЄҐ") { "uk" } else { "ru" });
     }

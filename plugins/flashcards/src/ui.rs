@@ -50,6 +50,8 @@ fn header_with(title: &str, back: bool) {
     if back {
         let cy = row_top + (HDR_HEIGHT - HDR_STRIP) / 2 - 2;
         let (cx, d) = if rtl { (w - HDR_SIDE - HDR_BACK / 2 + 4, -1) } else { (HDR_SIDE + HDR_BACK / 2 - 4, 1) };
+        let slot = HDR_SIDE + HDR_BACK + 8;
+        dsn::back_button(if rtl { w - slot } else { 0 }, row_top, slot, HDR_HEIGHT - HDR_STRIP);
         dsn::line(cx - 10 * d, cy, cx + 10 * d, cy, 3, dsn::BLACK);
         dsn::line(cx - 10 * d, cy, cx - 2 * d, cy - 8, 3, dsn::BLACK);
         dsn::line(cx - 10 * d, cy, cx - 2 * d, cy + 8, 3, dsn::BLACK);
@@ -60,25 +62,24 @@ fn header_with(title: &str, back: bool) {
 }
 fn content_top() -> i32 { band_top() + HDR_HEIGHT }
 
-/// The firmware's button hints, on boards without touch (matcha reserves room for them).
-const HINTS_H: i32 = 46;
+/// The firmware's button hints, in the band it keeps for them (none on touch boards).
+static mut HINTS_H: i32 = 0;
 fn hints(labels: [&str; 4]) {
-    if touch() {
+    if unsafe { HINTS_H } == 0 {
         return;
     }
-    let (w, h) = screen();
-    let bw = (w - 5 * 12) / 4;
-    for (i, l) in labels.iter().enumerate() {
-        if l.is_empty() {
-            continue;
+    // A label holds at most 32 bytes.
+    let shown = labels.map(|l| {
+        let mut t = if l.is_empty() { String::new() } else { tr(l) };
+        while t.len() > 32 {
+            t.pop();
         }
-        let l = &tr(l);
-        let x = 12 + i as i32 * (bw + 12) + if i >= 2 { 8 } else { 0 };
-        dsn::stroke(x, h - HINTS_H + 6, bw - 8, HINTS_H, dsn::BLACK, 1, 6);
-        gfx::text_centered(x + (bw - 8) / 2, h - HINTS_H + 14, SMALL, l, dsn::BLACK);
-    }
+        t
+    });
+    dsn::button_hints(&shown.join("\n"));
 }
-fn safe_bottom() -> i32 { screen().1 - if touch() { 0 } else { HINTS_H } }
+/// Where the band of the button hints starts, or the screen's bottom without one.
+pub fn safe_bottom() -> i32 { screen().1 - unsafe { HINTS_H } }
 
 // ---------------------------------------------------------------- the deck list
 const ROW_PITCH: i32 = 54;
@@ -145,7 +146,7 @@ impl DeckList {
         let left = SIDE_PAD + ROW_INSET;
         let right = w - SIDE_PAD - ROW_INSET;
         let _ = h;
-        let h = tabbar::Bar::top(); // the tab bar takes the place of the button hints
+        let h = tabbar::Bar::top();
         self.draw_settings_icon();
         if self.rows() == 0 {
             let mid = (content_top() + h) / 2;
@@ -155,6 +156,7 @@ impl DeckList {
                 gfx::text_centered(w / 2, mid - 8 + i as i32 * UI10.line_h, UI10, l, dsn::BLACK);
             }
             self.bar.draw(self.band);
+            hints(["back", "open", "up", "down"]);
             dsn::refresh();
             return;
         }
@@ -236,6 +238,7 @@ impl DeckList {
             }
         }
         self.bar.draw(self.band);
+        hints(["back", "open", "up", "down"]);
         dsn::refresh();
     }
 }
@@ -358,6 +361,14 @@ fn format_interval(i: Interval) -> String {
 }
 const RATINGS: [&str; 4] = ["again", "hard", "good", "easy"];
 
+/// One side of a card, laid out.
+struct Side {
+    back: bool,
+    pages: Vec<Vec<Item>>,
+    styled: bool,
+    more: bool,
+}
+
 struct Review {
     session: Session,
     show_back: bool,
@@ -368,64 +379,109 @@ struct Review {
     page: usize,
     intervals: [Interval; 4],
     mined: Option<store::Mined>, // a word mined in matcha: drawn on matcha's spine card
+    ready: Option<Side>,         // the other side, laid out while this one is read
+    seen: Vec<(u64, Side, Side)>, // the last cards' front and back, for one that comes back (Again)
     keys: bool,                  // a key was used: the selected rating is shown, touch board or not
 }
 
 impl Review {
     fn open(key: &str) -> Review {
-        let mut r = Review { session: Session::open(key), show_back: false, selected: 2, pages: Vec::new(), styled: false, more: false, page: 0, intervals: Default::default(), mined: None, keys: false };
+        let mut r = Review { session: Session::open(key), show_back: false, selected: 2, pages: Vec::new(), styled: false, more: false, page: 0, intervals: Default::default(), mined: None, ready: None, seen: Vec::new(), keys: false };
         r.load_card();
         r
     }
+    /// A new card: the glyph cache is trimmed first, nothing laid out points into it now.
     fn load_card(&mut self) {
         self.show_back = false;
         self.selected = 2;
+        self.pages = Vec::new();
+        self.ready = None;
+        // A card seen a moment ago (Again) is shown as it was laid out then.
+        if let Some(i) = self.session.current_id().and_then(|id| self.seen.iter().position(|s| s.0 == id)) {
+            let (_, front, back) = self.seen.remove(i);
+            self.mined = None;
+            self.page = 0;
+            self.pages = front.pages;
+            self.styled = front.styled;
+            self.more = front.more;
+            self.ready = Some(back);
+            self.intervals = self.session.previews();
+            return;
+        }
+        crate::gfx::trim_glyph_cache();
         self.layout_side();
+        // The answer too, before the card shows: the app is idle while it is read, so the tap
+        // that shows the answer is never lost and only redraws.
+        self.prepare_other();
         self.intervals = self.session.previews();
     }
+    /// Shows the side `show_back` names: taken from `ready` when it was laid out already.
     fn layout_side(&mut self) {
-        self.pages = Vec::new();
-        crate::gfx::trim_glyph_cache();
+        let was_first = self.page == 0;
         self.page = 0;
-        self.styled = false;
+        let side = match self.ready.take() {
+            Some(r) if r.back == self.show_back => r,
+            _ => self.side(self.show_back),
+        };
+        // The side shown before is kept: turning back to it is instant too.
+        let before = Side { back: !self.show_back, pages: core::mem::take(&mut self.pages), styled: self.styled, more: self.more };
+        // A styled side turned past its first page holds only that page: laid out again later.
+        if !before.pages.is_empty() && (was_first || !before.styled) {
+            self.ready = Some(before);
+        }
+        self.pages = side.pages;
+        self.styled = side.styled;
+        self.more = side.more;
+    }
+    /// Lays out the side not shown, if it isn't yet: run after a draw, while the card is read.
+    fn prepare_other(&mut self) {
+        if self.mined.is_some() || self.session.finished() || self.ready.as_ref().is_some_and(|r| r.back != self.show_back) {
+            return;
+        }
+        // A styled side is kept only on its first page, as it is turned to.
+        if self.page != 0 && self.styled {
+            return;
+        }
+        self.ready = Some(self.side(!self.show_back));
+    }
+    fn side(&mut self, back: bool) -> Side {
         let current = self.session.current();
         self.mined = current.as_ref().and_then(|c| store::decode_mined(&c.0));
         // An Anki card's CJK text in the cut of its language, read from both sides.
         if let Some((f, b, _)) = &current {
             gfx::set_script(gfx::detect_script([f.as_str(), b.as_str()].into_iter()));
         }
+        let mut out = Side { back, pages: Vec::new(), styled: false, more: false };
         if self.mined.is_some() {
-            self.pages = Vec::new();
-            return;
+            return out;
         }
-        self.pages = match current {
-            Some((f, b, false)) => {
-                let side: &str = if self.show_back { &b } else { &f };
-                match store::decode_html(side) {
-                    Some(_) => {
-                        self.styled = true;
-                        self.styled_page(side)
-                    }
-                    None => layout(side),
+        if let Some((f, b, false)) = current {
+            let side: &str = if back { &b } else { &f };
+            match store::decode_html(side) {
+                Some(_) => {
+                    out.styled = true;
+                    let (pages, more) = self.styled_page(side, 0);
+                    out.pages = pages;
+                    out.more = more;
                 }
+                None => out.pages = layout(side),
             }
-            _ => Vec::new(),
-        };
+        }
+        out
     }
-    /// A styled side's pages: only the current one laid out and drawn, the others left empty.
-    fn styled_page(&mut self, side: &str) -> Vec<Vec<Item>> {
-        let Some((css, html)) = store::decode_html(side) else { return Vec::new() };
+    /// A styled side's pages: only page `page` laid out and drawn, the others left empty.
+    fn styled_page(&self, side: &str, page: usize) -> (Vec<Vec<Item>>, bool) {
+        let Some((css, html)) = store::decode_html(side) else { return (Vec::new(), false) };
         let body = body_rect();
         // The pages before it are drawn too, then dropped; only this page is kept.
-        let (items, count, more) = crate::cardhtml::layout(html, &css, body.w, body.h, self.session.lang(), self.page);
+        let (items, count, more) = crate::cardhtml::layout(html, &css, body.w, body.h, self.session.lang(), page);
         // Pages after this one are only known to exist: one more is counted, shown as "...".
-        self.more = more;
         let count = count + more as usize;
         let mut pages: Vec<Vec<Item>> = (0..count).map(|_| Vec::new()).collect();
-        if let Some(p) = pages.get_mut(self.page.min(count - 1)) {
+        if let Some(p) = pages.get_mut(page.min(count.max(1) - 1)) {
             *p = alloc::vec![Item::Styled(items)];
         }
-        pages
+        (pages, more)
     }
     /// Another page of the side shown: a styled side is laid out again for it.
     fn turn_page(&mut self, page: usize) {
@@ -433,13 +489,35 @@ impl Review {
         if self.styled {
             if let Some((f, b, _)) = self.session.current() {
                 let side = if self.show_back { b } else { f };
-                self.pages = self.styled_page(&side);
+                let (pages, more) = self.styled_page(&side, page);
+                self.pages = pages;
+                self.more = more;
             }
         }
     }
     fn rate(&mut self, i: usize) {
+        self.keep_seen();
         self.session.rate(fsrs::Rating::from(i as u8 + 1));
         self.load_card();
+    }
+    /// Keeps the card just rated, both sides on their first page, for when it comes back.
+    fn keep_seen(&mut self) {
+        const KEEP: usize = 3;
+        let Some(id) = self.session.current_id() else { return };
+        if self.mined.is_some() || self.page != 0 {
+            return;
+        }
+        let Some(other) = self.ready.take() else { return };
+        let shown = Side { back: self.show_back, pages: core::mem::take(&mut self.pages), styled: self.styled, more: self.more };
+        let (front, back) = if shown.back { (other, shown) } else { (shown, other) };
+        if front.pages.is_empty() || back.pages.is_empty() {
+            return;
+        }
+        self.seen.retain(|s| s.0 != id);
+        if self.seen.len() >= KEEP {
+            self.seen.remove(0);
+        }
+        self.seen.push((id, front, back));
     }
 
     fn draw(&self) {
@@ -478,7 +556,7 @@ impl Review {
                     Item::Rule => dsn::fill(cx - body.w / 8, y + 14, body.w / 4, 2, dsn::BLACK),
                     Item::Image(img) => gfx::blit(img, cx - img.w / 2, y + 6, dsn::BLACK),
                     Item::Missing => dsn::stroke(cx - 40, y + 6, 80, 60, dsn::BLACK, 1, 0),
-                    Item::Styled(items) => crate::cardhtml::draw(items, body.x, y, body.w),
+                    Item::Styled(items) => crate::cardhtml::draw(items, body.x, y),
                 }
                 y += item_height(it);
             }
@@ -492,7 +570,7 @@ impl Review {
         if self.show_back {
             self.draw_ratings(&band);
         } else {
-            let counter = format!("{} / {}", self.session.reviewed() + 1, self.session.reviewed() + self.session.remaining());
+            let counter = format!("{} / {}", self.session.finished_cards() + 1, self.session.finished_cards() + self.session.remaining());
             gfx::text_centered(w / 2, band.y + 10, SMALL, &counter, dsn::BLACK);
             gfx::text_centered(w / 2, band.y + 34, UI10, &tr(if touch() { "tap_to_turn" } else { "turn" }), dsn::BLACK);
         }
@@ -580,7 +658,8 @@ impl Review {
                     if self.show_back && band.contains(x, y) {
                         let slot = ((x - band.x) * 4 / band.w.max(1)).clamp(0, 3) as usize;
                         self.rate(if crate::i18n::rtl() { 3 - slot } else { slot });
-                    } else if card_rect().contains(x, y) {
+                    } else if !self.show_back || card_rect().contains(x, y) {
+                        // The front turns on a tap anywhere: on the card or on "tap to turn" below it.
                         self.show_back = !self.show_back;
                         self.layout_side();
                     } else {
@@ -902,13 +981,13 @@ impl SettingsScreen {
                 let i = opts.iter().position(|o| o.0 == cur).unwrap_or(0);
                 store::set_config(k, serde_json::Value::from(opts[(i + 1) % opts.len()].0));
             }
-            Row::Text(label, k, secret) | Row::Text2(label, k, secret) => {
-                if let Some(t) = keyboard(&tr(label), *secret) {
+            Row::Text(label, k, _) | Row::Text2(label, k, _) => {
+                if let Some(t) = keyboard(&tr(label)) {
                     store::set_config(k, serde_json::Value::from(t.trim()));
                 }
             }
             Row::List(label, k) => {
-                if let Some(t) = keyboard(&trf("comma_separated", &[Arg::S(&tr(label))]), false) {
+                if let Some(t) = keyboard(&trf("comma_separated", &[Arg::S(&tr(label))])) {
                     let names: Vec<serde_json::Value> = t.split(',').map(|n| n.trim()).filter(|n| !n.is_empty())
                         .map(serde_json::Value::from).collect();
                     store::set_config(k, serde_json::Value::Array(names));
@@ -930,12 +1009,6 @@ impl SettingsScreen {
                 dsn::EV_CONFIRM => self.change(self.selected),
                 dsn::EV_TAP => {
                     let y = dsn::ev_y(e);
-                    let x = dsn::ev_x(e);
-                    let (w, _) = screen();
-                    let in_slot = if crate::i18n::rtl() { x > w - HDR_SIDE - HDR_BACK - 8 } else { x < HDR_SIDE + HDR_BACK + 8 };
-                    if touch() && y >= band_top() + HDR_STRIP && y < content_top() && in_slot {
-                        return;
-                    }
                     let Some(&(i, _)) = self.row_ys.iter().rev().find(|(_, ry)| y >= *ry) else { continue };
                     self.selected = i;
                     self.change(i);
@@ -947,9 +1020,9 @@ impl SettingsScreen {
     }
 }
 /// The firmware's on-screen keyboard; None when cancelled.
-fn keyboard(prompt: &str, secret: bool) -> Option<String> {
+fn keyboard(prompt: &str) -> Option<String> {
     let mut buf = alloc::vec![0u8; 512];
-    let n = dsn::dsn_text_input(prompt.as_bytes(), &mut buf, if secret { 1 } else { 0 });
+    let n = dsn::dsn_text_input(prompt.as_bytes(), &mut buf);
     if n < 0 {
         return None;
     }
@@ -966,6 +1039,7 @@ pub fn run() {
         SCREEN = (w, h);
         TOUCH = dev.has_touch;
         INSET_TOP = dev.inset_top as i32;
+        HINTS_H = dev.hint_height as i32;
     }
     store::today();
     store::sync_vacation();

@@ -783,7 +783,7 @@ fn run_width(r: &Run) -> i32 {
 fn ruby_style(base: Style) -> Style {
     if base.line_h >= 60 { gfx::UI12 } else if base.line_h >= 44 { gfx::UI10 } else { gfx::SMALL }
 }
-fn is_closing(c: char) -> bool { "。、，．！？）」』】〉》,.!?;:)]}…ー»،؛؟\"'".contains(c) }
+fn is_closing(c: char) -> bool { "。、，．！？）」』】〉》,.!?;:)]}…ー»،؛؟\"'".chars().any(|x| x == c) }
 
 // ---------------------------------------------------------------- the builder
 struct Builder<'a> {
@@ -1220,7 +1220,17 @@ impl Builder<'_> {
                     target_w = (c.w * h / c.h.max(1)).min(max_w);
                 }
                 if target_w < c.w {
-                    c = scale_down(&c, target_w);
+                    // Shrunk once, then read from the card: shrinking takes seconds on the device.
+                    let src = e.attr("src").unwrap_or("");
+                    let name = sync::image_file(src).replace(".bit", &alloc::format!("-w{}.bit", target_w));
+                    c = match image_named(&name).filter(|s| s.w == target_w) {
+                        Some(small) => small,
+                        None => {
+                            let small = scale_down(&c, target_w);
+                            store::write_file(&name, &encode_bit(&small));
+                            small
+                        }
+                    };
                 }
                 let line_h = style_of(&look).line_h;
                 if c.h <= line_h * 3 / 2 && !bx.block.unwrap_or(false) {
@@ -1503,19 +1513,35 @@ fn collect_ruby(e: &El, base: &mut String, reading: &mut String, in_rt: bool) {
 }
 fn clone_canvas(c: &Canvas) -> Canvas { Canvas { w: c.w, h: c.h, stride: c.stride, b: c.b.clone() } }
 /// A picture as stored by the sync (1-bit, at most the card's width), or None when missing.
-fn image(src: &str) -> Option<Canvas> {
-    let b = store::read_file(&sync::image_file(src))?;
+fn image(src: &str) -> Option<Canvas> { image_named(&sync::image_file(src)) }
+/// A canvas in the .bit format: u16 width, u16 height, rows of bytes MSB first.
+fn encode_bit(c: &Canvas) -> Vec<u8> {
+    let rb = ((c.w + 7) / 8) as usize;
+    let mut out = Vec::with_capacity(4 + rb * c.h as usize);
+    out.extend_from_slice(&(c.w as u16).to_le_bytes());
+    out.extend_from_slice(&(c.h as u16).to_le_bytes());
+    for y in 0..c.h as usize {
+        let row = &c.b[y * c.stride..(y + 1) * c.stride];
+        for i in 0..rb {
+            out.push((row[i / 4] >> (24 - 8 * (i % 4))) as u8);
+        }
+    }
+    out
+}
+fn image_named(name: &str) -> Option<Canvas> {
+    let b = store::read_file(name)?;
     if b.len() < 4 {
         return None;
     }
     let (w, h) = (u16::from_le_bytes([b[0], b[1]]) as i32, u16::from_le_bytes([b[2], b[3]]) as i32);
     let rb = ((w + 7) / 8) as usize;
     let mut c = Canvas::new(w, h);
+    // Rows of bytes, MSB first, packed four at a time into the canvas' words.
     for y in 0..h as usize {
-        for x in 0..w as usize {
-            if b.get(4 + y * rb + x / 8).is_some_and(|v| v & (0x80 >> (x % 8)) != 0) {
-                c.set(x as i32, y as i32);
-            }
+        let row = b.get(4 + y * rb..).unwrap_or(&[]);
+        for (i, word) in c.b[y * c.stride..(y + 1) * c.stride].iter_mut().enumerate() {
+            let byte = |k: usize| *row.get(i * 4 + k).filter(|_| i * 4 + k < rb).unwrap_or(&0) as u32;
+            *word = byte(0) << 24 | byte(1) << 16 | byte(2) << 8 | byte(3);
         }
     }
     Some(c)
@@ -1526,23 +1552,49 @@ fn scale_down(c: &Canvas, w: i32) -> Canvas {
     let h = (c.h * w / c.w.max(1)).max(1);
     let mut out = Canvas::new(w, h);
     const BAYER: [[i32; 4]; 4] = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]];
+    // Source columns of each output column, and the ink each output column gathers per band.
+    let cols: Vec<(i32, i32)> = (0..w).map(|x| (x * c.w / w, ((x + 1) * c.w / w).max(x * c.w / w + 1))).collect();
+    let mut ink = alloc::vec![0i32; w as usize];
     for y in 0..h {
-        for x in 0..w {
-            let (x0, x1) = (x * c.w / w, ((x + 1) * c.w / w).max(x * c.w / w + 1));
-            let (y0, y1) = (y * c.h / h, ((y + 1) * c.h / h).max(y * c.h / h + 1));
-            let mut ink = 0;
-            for yy in y0..y1 {
-                for xx in x0..x1 {
-                    ink += c.get(xx, yy) as i32;
-                }
+        let (y0, y1) = (y * c.h / h, ((y + 1) * c.h / h).max(y * c.h / h + 1));
+        ink.iter_mut().for_each(|v| *v = 0);
+        for yy in y0..y1.min(c.h) {
+            let row = &c.b[yy as usize * c.stride..(yy as usize + 1) * c.stride];
+            for (x, &(x0, x1)) in cols.iter().enumerate() {
+                ink[x] += count_bits(row, x0, x1.min(c.w)) as i32;
             }
-            let frac = ink * 16 / ((x1 - x0) * (y1 - y0)).max(1);
+        }
+        for (x, &(x0, x1)) in cols.iter().enumerate() {
+            let frac = ink[x] * 16 / ((x1 - x0) * (y1 - y0)).max(1);
             if frac > BAYER[(y & 3) as usize][(x & 3) as usize] {
-                out.set(x, y);
+                out.set(x as i32, y);
             }
         }
     }
     out
+}
+
+/// Set bits in columns x0..x1 of a canvas row (MSB first).
+fn count_bits(row: &[u32], x0: i32, x1: i32) -> u32 {
+    let mut n = 0;
+    let mut x = x0;
+    while x < x1 {
+        let i = (x >> 5) as usize;
+        let start = x & 31;
+        let end = (x1 - (x & !31)).min(32);
+        let mut v = row[i] << start;
+        let len = end - start;
+        if len < 32 {
+            v &= !0u32 << (32 - len);
+        }
+        // A few bits at a time: no popcount instruction on this core.
+        while v != 0 {
+            v &= v - 1;
+            n += 1;
+        }
+        x += len;
+    }
+    n
 }
 
 /// A language code as the hyphenation patterns name it (they are static); English when unknown.
@@ -1572,7 +1624,6 @@ pub fn layout(html: &str, css: &str, width: i32, height: i32, deck_lang: &str, w
     let mut list = (false, 1, 0);
     b.walk(&root, look, &mut anc, &mut list);
     b.flush();
-    gfx::forget_spine();
     let p = b.paging.take().unwrap_or(Paging { height, want, page: 0, used: 0, started: false });
     let mut items = b.items;
     while items.last().is_some_and(|i| matches!(i, Item::Gap { .. })) {
@@ -1582,49 +1633,57 @@ pub fn layout(html: &str, css: &str, width: i32, height: i32, deck_lang: &str, w
     (items, p.page.min(want) + 1, more)
 }
 
+/// What drawing a page does: fills and 1-bit pictures at screen positions.
+enum Op<'a> {
+    Fill(i32, i32, i32, i32, u32),
+    Bits(&'a Canvas, i32, i32, u32),
+}
 /// Draws a page with its top-left at (x, y).
-pub fn draw(page: &[Item], x: i32, y: i32, _width: i32) {
-    let mut y = y;
+pub fn draw(page: &[Item], x: i32, y: i32) {
+    let mut yy = y;
     for it in page {
-        draw_item(it, x, y);
-        y += it.height();
+        walk_item(it, x, yy, &mut |op| match op {
+            Op::Fill(fx, fy, w, h, c) => dsn::fill(fx, fy, w, h, c),
+            Op::Bits(cv, bx, by, c) => gfx::blit(cv, bx, by, c),
+        });
+        yy += it.height();
     }
 }
-fn draw_item(it: &Item, x: i32, y: i32) {
+fn walk_item<'a>(it: &'a Item, x: i32, y: i32, f: &mut dyn FnMut(Op<'a>)) {
     match it {
         Item::Line { pieces, marks, x: lx, width: lw, avail, height, align_right, centre, band, bars } => {
             for b in bars {
-                dsn::fill(x + b, y, 3, *height, dsn::DARK_GRAY);
+                f(Op::Fill(x + b, y, 3, *height, dsn::DARK_GRAY));
             }
             if let Some((bx, bw)) = band {
-                dsn::fill(x + bx - 6, y, bw + 12, *height, dsn::LIGHT_GRAY);
+                f(Op::Fill(x + bx - 6, y, bw + 12, *height, dsn::LIGHT_GRAY));
             }
             let ox = x + lx + if *centre { (avail - lw) / 2 } else if *align_right { avail - lw } else { 0 };
             for &(mx, my, mw, mh) in marks {
-                dsn::fill(ox + mx - 2, y + my, mw + 4, mh, dsn::LIGHT_GRAY);
+                f(Op::Fill(ox + mx - 2, y + my, mw + 4, mh, dsn::LIGHT_GRAY));
             }
             for p in pieces {
-                gfx::blit(&p.canvas, ox + p.x, y + p.y, p.color);
+                f(Op::Bits(&p.canvas, ox + p.x, y + p.y, p.color));
             }
         }
-        Item::Rule { x: rx, w } => dsn::fill(x + rx, y + 10, *w, 1, dsn::BLACK),
+        Item::Rule { x: rx, w } => f(Op::Fill(x + rx, y + 10, *w, 1, dsn::BLACK)),
         Item::Image { canvas, x: ix, avail, centre, right } => {
             let ox = x + ix + if *centre { (avail - canvas.w) / 2 } else if *right { avail - canvas.w } else { 0 };
-            gfx::blit(canvas, ox, y + 6, dsn::BLACK);
+            f(Op::Bits(canvas, ox, y + 6, dsn::BLACK));
         }
         Item::Gap { h, band, bars } => {
             for b in bars {
-                dsn::fill(x + b, y, 3, *h, dsn::DARK_GRAY);
+                f(Op::Fill(x + b, y, 3, *h, dsn::DARK_GRAY));
             }
             if let Some((bx, bw)) = band {
-                dsn::fill(x + bx - 6, y, bw + 12, *h, dsn::LIGHT_GRAY);
+                f(Op::Fill(x + bx - 6, y, bw + 12, *h, dsn::LIGHT_GRAY));
             }
         }
         Item::Row { cells, .. } => {
             for (cx, _cw, items) in cells {
                 let mut cy = y + 3;
                 for i in items {
-                    draw_item(i, x + cx, cy);
+                    walk_item(i, x + cx, cy, f);
                     cy += i.height();
                 }
             }

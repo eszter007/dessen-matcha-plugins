@@ -788,7 +788,9 @@ static void drawThemeHeader(const char *title, int back) {
   drawBattery(W - HDR_SIDE - 4, top);
   const int rowTop = top + HDR_STRIP, rowHt = HDR_HEIGHT - HDR_STRIP;
   int tx = HDR_SIDE;
-  if (back && hasTouch) {  // a book's page: back arrow in the leading 48px slot
+  const int arrow = back && hasTouch;  // a book's page: back arrow in the leading 48px slot
+  dsn_back_button(0, rowTop, arrow ? HDR_SIDE + HDR_BACK + 8 : 0, rowHt);  // a tap there is Back
+  if (arrow) {
     int cx = HDR_SIDE + HDR_BACK / 2 - 4, cy = rowTop + rowHt / 2 - 2;
     dsn_line(cx - 10, cy, cx + 10, cy, 3, DSN_BLACK);
     dsn_line(cx - 10, cy, cx - 2, cy - 8, 3, DSN_BLACK);
@@ -796,10 +798,6 @@ static void drawThemeHeader(const char *title, int back) {
     tx += HDR_BACK + 4;
   }
   text(tx, rowTop + (rowHt - tLH) / 2 - 2, W - tx - HDR_SIDE, DSN_FONT_TITLE, DSN_ALIGN_LEFT, DSN_TEXT_BOLD, title);
-}
-static int tappedBack(int x, int y) {
-  const int top = bandTop() + HDR_STRIP;
-  return page == 1 && hasTouch && y >= top && y < bandTop() + HDR_HEIGHT && x < HDR_SIDE + HDR_BACK + 8;
 }
 
 // Header and language pills, drawn over the scrolled content.
@@ -894,6 +892,7 @@ static void setupBar(void) {
   if (appExists("/plugins/flashcards/app.bin")) { scpy(flashcardsApp, "/plugins/flashcards/app.bin", 48); barTabs[nBar++] = T_FLASHCARDS; }
   barTabs[nBar++] = T_SETTINGS;
 }
+static int hintH;    // the band the firmware's button hints take, 0 for none
 static int contentBottom(void) { return page == 0 ? H - TAB_H : H; }
 static int barStep(void) { return (W - 2 * TAB_SIDE) / nBar; }
 static int insightsSlot(void) { return 3; }
@@ -943,6 +942,9 @@ static void draw(void) {
   char tb[TITLE_MAX];
   drawHeader(page == 0 ? "Insights" : bookTitle(&books[openBook], tb), page == 0);
   if (page == 0) drawBar();
+  const char *hints = page == 0 ? "Back\nSelect\nUp\nDown" : "Back\n\nUp\nDown";
+  if (hintH) dsn_fill(0, H, W, hintH, DSN_WHITE);  // scrolled content ends above the hints
+  dsn_button_hints(hints, slen(hints));
   dsn_refresh();
 }
 
@@ -989,7 +991,11 @@ int main(void) {
   dirLen = dsn_fs_app_dir(dir, sizeof dir);
   if (dirLen < 0) dirLen = 0;
   dsn_device_info di;
-  if ((int)dsn_device(&di, sizeof di) > 0) { hasTouch = di.has_touch; safeTop = di.inset_top; }
+  if ((int)dsn_device(&di, sizeof di) > 0) {
+    hasTouch = di.has_touch; safeTop = di.inset_top;
+    hintH = di.hint_height;
+    H -= hintH;  // the firmware's button hints go below
+  }
   unsigned now = dsn_time();
   dsn_clock_t c;
   calYear = 2026; calMonth = 1;
@@ -1056,8 +1062,6 @@ int main(void) {
         if (page == 0 && y >= H - TAB_H) {
           if (x >= TAB_SIDE) activateTab((x - TAB_SIDE) / barStep());
           continue;
-        } else if (tappedBack(x, y)) {
-          if (page == 1) closeBookPage(); else return 0;
         } else if (tabH && y >= tabY && y < tabY + tabH) {
           for (int i = 0; i < nTabs; i++) if (tabX[i] >= 0 && x >= tabX[i] && x < tabX[i + 1]) tab = i;
         } else if (y >= headerBottom && y >= navY && y < navY + CHEVRON_TOUCH &&

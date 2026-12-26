@@ -233,6 +233,8 @@ static void draw(void) {
   }
   if (nBooks) drawHeroText();
   drawBar(sel >= nBooks ? sel - nBooks : -1);
+  static const char hints[] = "\nOpen\nUp\nDown";
+  dsn_button_hints(hints, sizeof hints - 1);
   dsn_refresh();
 }
 
@@ -260,7 +262,10 @@ int main(void) {
   W = dsn_screen_width();
   H = dsn_screen_height();
   dsn_device_info di;
-  if ((int)dsn_device(&di, sizeof di) > 0) { hasTouch = di.has_touch; safeTop = di.inset_top; }
+  if ((int)dsn_device(&di, sizeof di) > 0) {
+    hasTouch = di.has_touch; safeTop = di.inset_top;
+    H -= di.hint_height;  // the firmware's button hints go below
+  }
   setupBar();
   layout();
   loadBooks();

@@ -50,7 +50,7 @@ impl Bar {
     }
     pub fn count(&self) -> usize { self.tabs.len() }
     pub fn slot_of_current(&self) -> usize { self.tabs.iter().position(|t| t.0 == self.current).unwrap_or(0) }
-    pub fn top() -> i32 { crate::ui::screen().1 - HEIGHT }
+    pub fn top() -> i32 { crate::ui::safe_bottom() - HEIGHT }
     fn step(&self) -> i32 { (crate::ui::screen().0 - 2 * SIDE) / self.tabs.len().max(1) as i32 }
 
     /// The band, with a focus ring on `focus` (a button board's cursor), as matcha draws it.

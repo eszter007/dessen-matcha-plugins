@@ -352,7 +352,7 @@ static int endsWithCI(const char *s, const char *ext) {
 }
 static int isBook(const char *name) {
   return endsWithCI(name, ".epub") || endsWithCI(name, ".xtc") || endsWithCI(name, ".xtch") || endsWithCI(name, ".txt") ||
-         endsWithCI(name, ".md");
+         endsWithCI(name, ".md") || endsWithCI(name, ".matcha");
 }
 static void findNext(void) {
   const char *name = baseName(bookPath);
@@ -1206,17 +1206,44 @@ static void drawAll(void) {
   buttonsW = W - 32;
   if (themeFlight) drawFlight(buttonsY - 12); else drawTicket(buttonsY - 12);
   drawButtons();
+  static const char hints[] = "Back\nSelect\nUp\nDown";
+  dsn_button_hints(hints, sizeof hints - 1);
   dsn_refresh();
 }
 
 // ---------------------------------------------------------------- input
-// Back returns to the last page; Home exits to the home screen.
+// Opened by reader.end the app lies on top of the book, so closing it shows the last page again.
+// Dessen has no call for Home. Opening an app does close the book, so for Home the app opens
+// itself with a "gohome" file in its folder, and that second run ends at once.
+static int launched;  // by reader.end, not by hand
+static int inDir(char *out, const char *name) {
+  char *q = out;
+  for (int i = 0; i < dirLen; i++) *q++ = dir[i];
+  if (q == out || q[-1] != '/') *q++ = '/';
+  return (int)(sput(q, name) - out);
+}
+static void goHome(void) {
+  char p[160];
+  if (launched && dsn_fs_write(p, inDir(p, "gohome"), "1", 1) == 0) {
+    dsn_open_app(p, inDir(p, "app.bin"));
+    dsn_fs_delete(p, inDir(p, "gohome"));  // it could not open
+  }
+  dsn_exit(0);
+}
+static int takeGoHome(void) {
+  char p[160], one[2];
+  const int n = inDir(p, "gohome");
+  if (dsn_fs_read(p, n, one, sizeof one) <= 0) return 0;
+  dsn_fs_delete(p, n);
+  return 1;
+}
 static void activate(int i) {
-  if (isHome(i)) dsn_exit(0);
+  if (isHome(i)) goHome();
   dsn_open_book(nextPath, slen(nextPath));
   dsn_exit(0);
 }
 static void backToBook(void) {
+  if (launched) dsn_exit(0);
   dsn_open_book(bookPath, slen(bookPath));
   dsn_exit(0);
 }
@@ -1261,13 +1288,19 @@ int main(void) {
   dirLen = dsn_fs_app_dir(dir, sizeof dir);
   if (dirLen < 0) dirLen = 0;
   dsn_device_info di;
-  if ((int)dsn_device(&di, sizeof di) > 0) hasTouch = di.has_touch;
+  if ((int)dsn_device(&di, sizeof di) > 0) {
+    hasTouch = di.has_touch;
+    H -= di.hint_height;  // the firmware's button hints go below
+  }
   static unsigned char maskBuf[90000];
   scratchMask = maskBuf;
   scratchCap = (int)sizeof maskBuf;
 
   int sawExit = 0;
+  const int goingHome = takeGoHome();
   const int finishedNow = takeExitEvent(&sawExit);
+  if (goingHome && !sawExit) return 0;
+  launched = finishedNow;
   if (sawExit && !finishedNow) return 0;  // left a book before its end: nothing to show
 
   unsigned now = dsn_time();

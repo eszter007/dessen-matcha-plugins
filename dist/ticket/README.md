@@ -12,6 +12,5 @@ Open it from Plugins to see the ticket of the last book you finished.
 The numbers come from the Insights plugin, so install that too. Text is drawn
 with matcha's own UI fonts (in fonts/), so it turns with the ticket as in
 matcha. Lookups and saved sentences are not shown: CrossPoint does not record
-them. Needs a
-CrossPoint build with Dessen app-event handlers (feat/dessen-apps, 20 Nov 2026
-or later) on a board with PSRAM.
+them. Needs
+matcha-reader or CrossPoint firmware with Dessen 0.2, on a board with PSRAM.

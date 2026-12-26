@@ -44,7 +44,7 @@ static HEAP: Alloc = Alloc(UnsafeCell::new(Heap::empty()));
 const HEAP_SIZE: usize = 1856 * 1024; // of the app's 2.5 MB (Makefile), after the code and the stack
 static mut ARENA: [u8; HEAP_SIZE] = [0; HEAP_SIZE];
 
-/// A panic ends the app; where and why goes to panic.txt in the plugin folder, for bug reports.
+/// A panic ends the app; where and why goes to crash_report.txt in the plugin folder, for bug reports.
 #[panic_handler]
 fn panic(info: &core::panic::PanicInfo) -> ! {
     use core::fmt::Write;
@@ -64,14 +64,15 @@ fn panic(info: &core::panic::PanicInfo) -> ! {
     let _ = write!(b, "{}", info);
     let mut dir = [0u8; 160];
     let n = dsn::fs_app_dir(&mut dir).max(0) as usize;
+    const NAME: &[u8] = b"/crash_report.txt";
     let mut path = [0u8; 180];
     let d = &dir[..n.min(160)];
     path[..d.len()].copy_from_slice(d);
-    path[d.len()..d.len() + 10].copy_from_slice(b"/panic.txt");
-    if let Ok(p) = core::str::from_utf8(&path[..d.len() + 10]) {
+    path[d.len()..d.len() + NAME.len()].copy_from_slice(NAME);
+    if let Ok(p) = core::str::from_utf8(&path[..d.len() + NAME.len()]) {
         dsn::fs_write(p, &b.0[..b.1]);
     }
-    dsn::exit(101)
+    dsn::exit(dsn::EXIT_PANIC)
 }
 
 #[no_mangle]

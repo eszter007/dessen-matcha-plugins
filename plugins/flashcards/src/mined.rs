@@ -17,12 +17,20 @@ pub const PREFIX: &str = "local-";
 pub fn language(key: &str) -> Option<&str> { key.strip_prefix(PREFIX) }
 
 /// matcha's firmware folder (/.system, or /system on older cards); None when matcha never ran.
+/// Looked up once: listing a full /.system on the device takes a while, and every rating of a
+/// mined word asks for it several times.
 pub fn system_dir() -> Option<&'static str> {
+    static mut FOUND: Option<Option<&'static str>> = None;
+    if let Some(d) = unsafe { *core::ptr::addr_of!(FOUND) } {
+        return d;
+    }
     let mut b = alloc::vec![0u8; 8192];
-    ["/.system", "/system"].into_iter().find(|d| {
+    let d = ["/.system", "/system"].into_iter().find(|d| {
         let n = dsn::fs_list(d, &mut b);
         n >= 0 || n == dsn::ERR_TOO_BIG
-    })
+    });
+    unsafe { *core::ptr::addr_of_mut!(FOUND) = Some(d) };
+    d
 }
 
 /// "m" + 16 hex digits as a number; 0 when it is not one (matcha's guidToId).
@@ -101,9 +109,14 @@ fn records(text: &str) -> Vec<Vec<String>> {
 
 fn language_name(code: &str) -> String {
     use crate::i18n::{tr, trf, Arg};
-    let key = alloc::format!("lang_{}", code.to_ascii_lowercase().replace('-', "_"));
-    let name = match code { "zh-TW" | "zh-Hant" => tr("lang_zh_hant"), _ => tr(&key) };
-    // An unknown code comes back as its key: show the code itself then.
+    // matcha writes the code in lower case ("zh-tw"); a region without a name of its own goes by
+    // its language ("pt-br"), and an unknown code shows as it is.
+    let low = code.to_ascii_lowercase().replace('_', "-");
+    let key = match low.as_str() {
+        "zh-tw" | "zh-hk" | "zh-hant" => String::from("lang_zh_hant"),
+        _ => alloc::format!("lang_{}", low.split('-').next().unwrap_or("")),
+    };
+    let name = tr(&key);
     let name = if name == key { String::from(code) } else { name };
     trf("mined_deck", &[Arg::S(&name)])
 }

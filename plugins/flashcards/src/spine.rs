@@ -99,7 +99,6 @@ fn draw_spine(m: &Mined, spine: &Rect, ruby: bool) {
             blit_centered(&cv, ib, word_x + word_w / 2, top + i as i32 * step + step / 2);
             ink_right = ink_right.max(word_x + word_w / 2 - ib.2 / 2 + ib.2);
         }
-        gfx::forget_spine();
         if ruby && !cut {
             // Furigana stand close against the characters' right edge, as in a vertical book.
             draw_ruby(m, &chars[..n], spine, ink_right + 5, top, step);

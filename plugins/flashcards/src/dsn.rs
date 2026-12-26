@@ -34,19 +34,30 @@ pub fn ev_y(e: u32) -> i32 { ((e >> 20) & 0xfff) as i32 }
 
 pub const ERR_TOO_BIG: i32 = -3;
 
+pub const EXIT_PANIC: i32 = 112;
 pub fn exit(code: i32) -> ! { dsn_exit(code); loop {} }
 pub fn wait_event() -> u32 { dsn_wait_event() }
 pub fn refresh() { dsn_refresh() }
 pub fn screen() -> (i32, i32) { let v = dsn_screen(); ((v >> 16) as i32, (v & 0xffff) as i32) }
-pub struct Device { pub width: u16, pub height: u16, pub inset_top: u16, pub has_touch: bool }
+/// `hint_height`: the band along the bottom where the firmware draws button hints, 0 for none.
+pub struct Device { pub width: u16, pub height: u16, pub inset_top: u16, pub has_touch: bool, pub hint_height: u16 }
 pub fn device() -> Device {
     let mut b = [0u8; 32];
     dsn_device(&mut b);
-    // u16 width, height, panel w/h, inset t/r/b/l, min_touch, then u8 has_touch (dsn_device_info)
+    // u16 width, height, panel w/h, inset t/r/b/l, min_touch, then u8 has_touch, has_buttons,
+    // orientation, has_psram, then u16 hint_height (dsn_device_info)
     let u = |i: usize| u16::from_le_bytes([b[i], b[i + 1]]);
-    Device { width: u(0), height: u(2), inset_top: u(8), has_touch: b[18] != 0 }
+    Device { width: u(0), height: u(2), inset_top: u(8), has_touch: b[18] != 0, hint_height: u(22) }
 }
-pub fn clear() { dsn_clear() }
+/// Starts a new screen: white, and without the last one's back arrow.
+pub fn clear() {
+    dsn_clear();
+    back_button(0, 0, 0, 0);
+}
+/// Where this screen's back arrow is: a tap there arrives as EV_BACK. A width of 0 clears it.
+pub fn back_button(x: i32, y: i32, w: i32, h: i32) { dsn_back_button(x, y, w, h); }
+/// The firmware's own button hints: back, confirm, previous, next, one per line.
+pub fn button_hints(labels: &str) { dsn_button_hints(labels.as_bytes()); }
 pub fn fill(x: i32, y: i32, w: i32, h: i32, color: u32) { dsn_fill(x, y, w, h, color as i32) }
 pub fn fill_round(x: i32, y: i32, w: i32, h: i32, color: u32, r: u32) {
     dsn_fill_round(x, y, w, h, color as i32, r as i32, CORNERS_ALL as i32)
@@ -80,6 +91,10 @@ pub fn fs_list(path: &str, out: &mut [u8]) -> i32 {
 }
 pub fn fs_read(path: &str, out: &mut [u8]) -> i32 {
     dsn_fs_read(path.as_bytes(), out)
+}
+/// Up to `out.len()` bytes of a file from `offset`: how many were read, or DSN_ERR_*.
+pub fn fs_read_at(path: &str, offset: usize, out: &mut [u8]) -> i32 {
+    dsn_fs_read_at(path.as_bytes(), offset as u32, out)
 }
 pub fn fs_write(path: &str, data: &[u8]) -> i32 {
     dsn_fs_write(path.as_bytes(), data)

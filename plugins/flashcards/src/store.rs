@@ -37,7 +37,10 @@ pub fn read(path: &str) -> Option<Vec<u8>> {
             return None;
         }
         buf.truncate(n as usize);
-        buf.shrink_to_fit();
+        // Trimmed only when much is spare: trimming copies the whole file once more.
+        if cap - n as usize > 32 * 1024 {
+            buf.shrink_to_fit();
+        }
         return Some(buf);
     }
 }
@@ -51,8 +54,22 @@ pub fn uninit(len: usize) -> Vec<u8> {
 }
 pub fn write(path: &str, data: &[u8]) -> bool { dsn::fs_write(path, data) == 0 }
 pub fn read_file(name: &str) -> Option<Vec<u8>> { read(&path(name)) }
-pub fn write_file(name: &str, data: &[u8]) -> bool { write(&path(name), data) }
-pub fn delete_file(name: &str) { dsn::fs_delete(&path(name)); }
+pub fn write_file(name: &str, data: &[u8]) -> bool {
+    forget_counts(name);
+    write(&path(name), data)
+}
+pub fn delete_file(name: &str) {
+    forget_counts(name);
+    dsn::fs_delete(&path(name));
+}
+/// A deck's cards, progress or leeches changed: its saved due counts are stale.
+fn forget_counts(name: &str) {
+    for ext in [".ids", ".state", ".leeches"] {
+        if let Some(key) = name.strip_suffix(ext) {
+            dsn::fs_delete(&path(&format!("{}.due", key)));
+        }
+    }
+}
 pub fn read_json(name: &str) -> Option<Value> { serde_json::from_slice(&read_file(name)?).ok() }
 pub fn write_json(name: &str, v: &Value) -> bool { write_file(name, serde_json::to_string(v).unwrap_or_default().as_bytes()) }
 
@@ -340,14 +357,6 @@ pub struct CardRecord {
     pub id: u64,
     pub note: u64,
     pub flags: u8,
-}
-pub fn read_ids(key: &str) -> Vec<CardRecord> {
-    let b = read_file(&format!("{}.ids", key)).unwrap_or_default();
-    b.chunks_exact(17).map(|c| CardRecord {
-        id: u64::from_le_bytes(c[0..8].try_into().unwrap()),
-        note: u64::from_le_bytes(c[8..16].try_into().unwrap()),
-        flags: c[16],
-    }).collect()
 }
 pub fn write_ids(key: &str, ids: &[CardRecord]) -> bool {
     let mut b = Vec::with_capacity(ids.len() * 17);
@@ -791,24 +800,11 @@ pub fn list_decks() -> Vec<DeckSummary> {
     let mut out = Vec::new();
     for key in deck_keys() {
         let Some(info) = DeckInfo::read(&key) else { continue };
-        let ids = read_ids(&key);
-        let (states, sday, new_today) = load_states(&key);
+        let (due, unseen, sday, new_today, reviews_today) = deck_counts(&key, day);
         let new_today = if sday == day { new_today } else { 0 };
-        let leeches = read_leeches(&key);
-        let mut due = 0u32;
-        let mut unseen = 0u32;
-        for r in &ids {
-            if leeches.binary_search(&r.id).is_ok() {
-                continue;
-            }
-            match find(&states, r.id) {
-                Some(i) => due += (states[i].due <= day) as u32,
-                None => unseen += 1,
-            }
-        }
         let per_day = info.new_per_day.max(0) as u32;
         let fresh = unseen.min(per_day.saturating_sub(new_today as u32));
-        let due = due.min(info.reviews_per_day.max(0) as u32);
+        let due = due.min((info.reviews_per_day.max(0) as u32).saturating_sub(reviews_today));
         let (due, fresh) = if vacation { (0, 0) } else { (due, fresh) };
         out.push(DeckSummary { key, label: short_name(&info.name), migaku: info.migaku, due, fresh });
     }
@@ -822,6 +818,71 @@ pub fn list_decks() -> Vec<DeckSummary> {
     }
     out
 }
+/// Due and unseen cards of a deck today, with the progress file's day and new-card count and
+/// today's reviews. Saved in `<key>.due` for the day: counting a big deck takes seconds on the device.
+fn deck_counts(key: &str, day: u16) -> (u32, u32, u16, u16, u32) {
+    let mined = crate::mined::progress_path(key).is_some(); // matcha writes those: never saved
+    let cache = format!("{}.due", key);
+    if !mined {
+        if let Some(b) = read_file(&cache).filter(|b| b.len() == 18) {
+            let u16_at = |i: usize| u16::from_le_bytes([b[i], b[i + 1]]);
+            let u32_at = |i: usize| u32::from_le_bytes(b[i..i + 4].try_into().unwrap());
+            if u16_at(0) == day {
+                return (u32_at(2), u32_at(6), u16_at(10), u16_at(12), u32_at(14));
+            }
+        }
+    }
+    let (states, sday, new_today) = load_states(key);
+    let leeches = read_leeches(key);
+    let ids = read_file(&format!("{}.ids", key)).unwrap_or_default();
+    let (mut due, mut unseen) = (0u32, 0u32);
+    // Reviews done today, which the daily review limit counts as the session does.
+    let reviews_today = states.iter().filter(|s| s.reps > 0 && s.last_review == day && s.due > day).count() as u32;
+    let mut look = StateCursor::new(&states);
+    for r in ids.chunks_exact(17) {
+        let id = u64::from_le_bytes(r[0..8].try_into().unwrap());
+        if !leeches.is_empty() && leeches.binary_search(&id).is_ok() {
+            continue;
+        }
+        match look.find(id) {
+            Some(i) => due += (states[i].due <= day) as u32,
+            None => unseen += 1,
+        }
+    }
+    if !mined {
+        let mut b = Vec::with_capacity(18);
+        b.extend_from_slice(&day.to_le_bytes());
+        b.extend_from_slice(&due.to_le_bytes());
+        b.extend_from_slice(&unseen.to_le_bytes());
+        b.extend_from_slice(&sday.to_le_bytes());
+        b.extend_from_slice(&new_today.to_le_bytes());
+        b.extend_from_slice(&reviews_today.to_le_bytes());
+        write(&path(&cache), &b);
+    }
+    (due, unseen, sday, new_today, reviews_today)
+}
+
+/// Finds card states for ids that mostly come in rising order (as the card list has them):
+/// a forward walk instead of a search per card, with a search for any id out of order.
+struct StateCursor<'a> {
+    states: &'a [CardState],
+    at: usize,
+    last: u64,
+}
+impl<'a> StateCursor<'a> {
+    fn new(states: &'a [CardState]) -> Self { StateCursor { states, at: 0, last: 0 } }
+    fn find(&mut self, id: u64) -> Option<usize> {
+        if id < self.last {
+            return find(self.states, id);
+        }
+        self.last = id;
+        while self.at < self.states.len() && self.states[self.at].id < id {
+            self.at += 1;
+        }
+        (self.at < self.states.len() && self.states[self.at].id == id).then_some(self.at)
+    }
+}
+
 /// "HSK 1::Meaning" stays; "A::B::C" shows as "B › C".
 fn short_name(name: &str) -> String {
     let parts: Vec<&str> = name.split("::").collect();
@@ -872,6 +933,7 @@ pub struct Session {
     queue: Vec<QueueItem>,
     position: usize,
     reviewed: usize,
+    finished_cards: usize, // cards done for this session (a rating that sends one back does not count)
     rating_counts: [u16; 4],
     day: u16,
     new_today: u16,
@@ -922,6 +984,7 @@ impl Session {
             queue: Vec::new(),
             position: 0,
             reviewed: 0,
+            finished_cards: 0,
             rating_counts: [0; 4],
             day,
             new_today,
@@ -955,6 +1018,8 @@ impl Session {
         let ms = ms_now();
         // The card list read as it is on the card, not copied into records first.
         let ids_file = read_file(&format!("{}.ids", self.key)).unwrap_or_default();
+        let states_copy = core::mem::take(&mut self.states);
+        let mut look = StateCursor::new(&states_copy);
         for r in ids_file.chunks_exact(17) {
             let c = CardRecord { id: u64::from_le_bytes(r[0..8].try_into().unwrap()),
                                  note: u64::from_le_bytes(r[8..16].try_into().unwrap()), flags: r[16] };
@@ -962,8 +1027,8 @@ impl Session {
                 continue;
             }
             let item = QueueItem { id: c.id, flags: c.flags, note: c.note };
-            if let Some(i) = find(&self.states, c.id) {
-                let st = self.states[i];
+            if let Some(i) = look.find(c.id) {
+                let st = states_copy[i];
                 if (self.bury_new || self.bury_reviews) && st.reps > 0 && st.last_review == self.day {
                     self.notes_done.push(c.note);
                 }
@@ -984,6 +1049,8 @@ impl Session {
                 fresh.push(item);
             }
         }
+        drop(look);
+        self.states = states_copy;
         self.notes_done.sort_unstable();
         self.notes_done.dedup();
         // Most overdue first; the daily review limit keeps the most overdue.
@@ -1048,6 +1115,9 @@ impl Session {
     pub fn finished(&self) -> bool { self.position >= self.queue.len() && self.learning.is_empty() }
     pub fn remaining(&self) -> usize { self.queue.len().saturating_sub(self.position) + self.learning.len() }
     pub fn reviewed(&self) -> usize { self.reviewed }
+    /// Cards done for this session: with remaining() the card counter, which a card coming back
+    /// after Again or a learning step does not grow.
+    pub fn finished_cards(&self) -> usize { self.finished_cards }
     /// Whether the deck comes from the Migaku bridge rather than Anki.
     pub fn is_migaku(&self) -> bool { self.info.as_ref().is_some_and(|i| i.migaku) }
     /// The deck's language as the sync found it (empty when unknown).
@@ -1055,6 +1125,8 @@ impl Session {
     pub fn total(&self) -> usize { self.queue.len() + self.learning.len() }
     pub fn rating_count(&self, i: usize) -> u16 { self.rating_counts[i] }
 
+    /// The card shown now (None when the session is done).
+    pub fn current_id(&self) -> Option<u64> { (!self.finished()).then(|| self.active().id) }
     fn active(&self) -> QueueItem {
         match self.active_learn {
             Some(i) => self.learning[i].item,
@@ -1245,12 +1317,16 @@ impl Session {
                 } else if self.queue.len() < MAX_QUEUE + 50 {
                     let at = (self.position + 4).min(self.queue.len());
                     self.queue.insert(at, item);
+                } else {
+                    self.finished_cards += 1;
                 }
             } else {
                 st.due = day + minutes / 1440; // a step of days ends this session for the card
+                self.finished_cards += 1;
             }
         } else {
             st.due = day + self.easy_day(fsrs::interval_days(after.stability, &self.params));
+            self.finished_cards += 1;
         }
         self.states[idx] = st;
         // Logged for Anki only with a real clock: a review's time is its identity there.
