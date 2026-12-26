@@ -14,7 +14,7 @@ used together.
 
 | App | What it does | Runs on |
 |---|---|---|
-| [Home](#home) | Replaces the Home screen: your current book, six more covers and a tab bar | Boards with PSRAM |
+| [Matcha](#matcha) | Replaces the Home screen: your current book, six more covers and a tab bar | Boards with PSRAM |
 | [Insights](#insights) | Shows how much and how often you read | Every board |
 | [Flashcards](#flashcards) | Reviews Anki and Migaku cards, and words you saved in matcha | Boards with PSRAM |
 | [Ticket](#ticket) | Shows a ticket when you finish a book | Boards with PSRAM |
@@ -48,15 +48,15 @@ same folder, so do not delete the folder first.
 | Go back | Tap the arrow, or swipe right from the left edge | Back |
 | Leave the app | Go Home, as in the firmware | Hold Back for one second |
 
-Home, Insights and Flashcards have a tab bar at the bottom: Home, Library, Transfer, Insights, Flashcards and Settings.
+Matcha, Insights and Flashcards have a tab bar at the bottom: Home, Library, Transfer, Insights, Flashcards and Settings.
 Insights and Flashcards are in it only when they are installed. With buttons, go down past the last item to reach the
 tab bar.
 
-## Home
+## Matcha
 
 <img src="../plugins/home/docs/img/home.png" width="240" alt="Home">
 
-To use it as your Home screen, choose **Settings → Display → Home Launcher → Home**. The default is the built-in Home.
+To use it as your Home screen, choose **Settings → Display → Home Launcher → Matcha**. The default is the built-in Home.
 
 - The book you are reading is at the top, with its progress. The next six books are below it.
 - **New** marks a book you have never opened.
@@ -148,8 +148,8 @@ Ticket opens by itself when you turn past the last page of a book. Install Insig
 from it.
 
 - **Home** goes to the Home screen. **Continue with** opens the next book in the same folder. Back returns to the book.
-- There are two styles, the flight ticket (default) and the torn ticket. On a touch device, hold a finger on the ticket
-  to change the style. On a device without touch, make a file named `theme` with the text `torn` in `/plugins/ticket/`.
+- There are two styles, the flight ticket (default) and the torn ticket. To change the style, open Ticket from
+  **Home → Plugins**, choose the settings button beside **Go to Home**, then **Ticket style**. The choice is kept.
 - Open Ticket from **Home → Plugins** to see the ticket of the last book you finished.
 
 [More about Ticket](../plugins/ticket/docs/GUIDE.md)
@@ -158,8 +158,8 @@ from it.
 
 | | matcha-reader | CrossPoint |
 |---|---|---|
-| Covers in Home and Ticket | EPUB, comics and XTC | EPUB. Other books show a book icon |
-| Japanese, Chinese and Korean titles in Home and Insights | Shown | Shown as � |
+| Covers in Matcha and Ticket | EPUB, comics and XTC | EPUB. Other books show a book icon |
+| Japanese, Chinese and Korean titles in Matcha and Insights | Shown | Shown as � |
 | Saving words for Flashcards | Yes | No |
 
 ## If something does not work

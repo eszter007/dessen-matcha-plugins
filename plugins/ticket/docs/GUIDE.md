@@ -17,8 +17,9 @@ There are two styles, a flight ticket (the default) and matcha's ticket torn in 
 
 ## Change the style
 
-On a touch device, hold a finger on the ticket. On a device without touch, make a file named `theme`
-with the text `torn` or `flight` in `/plugins/ticket/`. The choice is kept.
+Open Ticket from **Home → Plugins** and choose the settings button at the right end of the bottom row.
+**Ticket style** switches between **Flight ticket** (the default) and **Torn ticket**. The choice is
+kept. At the end of a book the ticket has no settings button.
 
 ## The flight ticket
 

@@ -1,4 +1,4 @@
-# Home
+# Matcha
 
 matcha's Home screen as a home launcher for
 [matcha-reader](https://github.com/eszter007/matcha-reader),
@@ -22,7 +22,7 @@ covers and the tab bar, and Confirm opens the selected item.
 1. Copy `dist/home` to `/plugins/home` on the SD card.
 2. Turn on plugins: **Settings → System → Plugins** in matcha-reader, **Settings →
    Connectivity → Plugins** in CrossPoint. The app needs a board with PSRAM.
-3. Choose **Settings → Display → Home Launcher → Home**.
+3. Choose **Settings → Display → Home Launcher → Matcha**.
 
 To go back to the built-in Home, set Home Launcher to **Default**. If the
 launcher ever fails to start, hold **Back** and the device falls back to the

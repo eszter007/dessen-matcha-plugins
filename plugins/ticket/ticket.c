@@ -4,7 +4,7 @@
 //
 // device.json opens the app on reader.end in place of the firmware's end-of-book menu. Launched on
 // an older firmware's reader.exit, it exits unless the book was read to the end. Opened from the plugin list, it shows the last
-// finished book. The numbers come from the Insights plugin's stats.db plus the sessions still
+// finished book, with a Settings button for the ticket style. The numbers come from the Insights plugin's stats.db plus the sessions still
 // queued for it, so both screens agree.
 //
 // Like matcha, each half, the stub and the stamp are composed first -- with matcha's own fonts,
@@ -974,14 +974,18 @@ static void drawTicket(int bottom) {
 }
 
 // ---------------------------------------------------------------- buttons (both tickets)
-static int selected;  // 0 = Continue (when there is a next book), the last index = Home
-static int itemCount(void) { return nextName[0] ? 2 : 1; }
-static int isHome(int i) { return i == itemCount() - 1; }
-static int homeX, homeW, contX, contW;
+enum { HOME, CONTINUE, SETTINGS, BUTTONS };  // left to right
+static int shown[BUTTONS];  // Continue: a next book; Home: a ticket; Settings: opened by hand
+static int btnX[BUTTONS], btnW[BUTTONS];
+static int selected;
+static void step(int d) {
+  do selected = (selected + BUTTONS + d) % BUTTONS; while (!shown[selected]);
+}
 
 static void iconAt(int x, int y, const unsigned char *bmp, int len, int color) {
   dsn_bitmap(x, y, 32, 32, bmp, len, 32, 32, DSN_BITMAP_MASK, DSN_BITMAP_CENTER, color, 0);
 }
+static const Style ROW = {F_B12, F_J12, F_C12, 0, 29};  // button labels and settings rows
 // One line of matcha text, upright, drawn in `color`.
 static void label(int x, int y, Style st, const char *s, int color) {
   Canvas c;
@@ -989,29 +993,39 @@ static void label(int x, int y, Style st, const char *s, int color) {
   if (canvasNew(&c, w, st.lineH + 8)) { drawText(&c, 0, 0, st, s); blit(&c, x, y, color); }
   poolUsed = mark;
 }
-static void drawButtons(void) {
-  const int x = buttonsX, y = buttonsY, w = buttonsW, h = BUTTON_H, R = 10;
-  dsn_fill(x, y, w, h, DSN_WHITE);
-  const int homeSel = isHome(selected);
-  homeX = x;
-  homeW = nextName[0] ? h : w;  // a square beside Continue
-  if (homeSel) dsn_fill_round(x, y, homeW, h, DSN_BLACK, R, DSN_CORNERS_ALL);
-  else dsn_stroke(x, y, homeW, h, DSN_BLACK, 2, R, DSN_CORNERS_ALL);
-  int iconX = x + (homeW - 32) / 2;
-  if (!nextName[0]) {  // Home alone: the house and its label, centred together
-    const Style st = {F_B12, F_J12, F_C12, 0, 29};
-    const char *text = "Go to Home";
-    const int lw = textWidth(st, text);
-    iconX = x + (homeW - 32 - 12 - lw) / 2;
-    label(iconX + 44, y + (h - st.lineH) / 2, st, text, homeSel ? DSN_WHITE : DSN_BLACK);
+// The button's box, filled when selected; returns the colour for what goes on it.
+static int buttonBox(int i, int x, int w) {
+  btnX[i] = x;
+  btnW[i] = w;
+  if (selected != i) { dsn_stroke(x, buttonsY, w, BUTTON_H, DSN_BLACK, 2, 10, DSN_CORNERS_ALL); return DSN_BLACK; }
+  dsn_fill_round(x, buttonsY, w, BUTTON_H, DSN_BLACK, 10, DSN_CORNERS_ALL);
+  return DSN_WHITE;
+}
+// An icon button; a wide one has its label beside the icon, centred together.
+static void iconButton(int i, int x, int w, const char *text, const unsigned char *icon, int len) {
+  const int ink = buttonBox(i, x, w);
+  int iconX = x + (w - 32) / 2;
+  if (w > BUTTON_H) {
+    iconX = x + (w - 32 - 12 - textWidth(ROW, text)) / 2;
+    label(iconX + 44, buttonsY + (BUTTON_H - ROW.lineH) / 2, ROW, text, ink);
   }
-  iconAt(iconX, y + (h - 32) / 2, HomeIcon, (int)sizeof HomeIcon, homeSel ? DSN_WHITE : DSN_BLACK);
-  if (!nextName[0]) return;
+  iconAt(iconX, buttonsY + (BUTTON_H - 32) / 2, icon, len, ink);
+}
+static void drawButtons(void) {
+  int x = buttonsX, w = buttonsW;
+  const int y = buttonsY, h = BUTTON_H;
+  dsn_fill(x, y, w, h, DSN_WHITE);
+  if (shown[SETTINGS]) {  // a square at the right end, or the whole row without a ticket
+    const int sw = shown[HOME] ? h : w;
+    iconButton(SETTINGS, x + w - sw, sw, "Settings", SettingsIcon, (int)sizeof SettingsIcon);
+    w -= sw + 12;
+  }
+  if (!shown[HOME]) return;
+  const int homeW = shown[CONTINUE] ? h : w;
+  iconButton(HOME, x, homeW, "Go to Home", HomeIcon, (int)sizeof HomeIcon);
+  if (!shown[CONTINUE]) return;
 
-  const int cx = x + homeW + 12, cw = w - homeW - 12, sel = !homeSel, ink = sel ? DSN_WHITE : DSN_BLACK;
-  contX = cx; contW = cw;
-  if (sel) dsn_fill_round(cx, y, cw, h, DSN_BLACK, R, DSN_CORNERS_ALL);
-  else dsn_stroke(cx, y, cw, h, DSN_BLACK, 2, R, DSN_CORNERS_ALL);
+  const int cx = x + homeW + 12, cw = w - homeW - 12, ink = buttonBox(CONTINUE, cx, cw);
   int textX = cx + 16;
   const int thumbH = h - 14;
   static int n = 0;  // fetched once: a selection change redraws only the buttons
@@ -1025,10 +1039,10 @@ static void drawButtons(void) {
   const Style big = UI12B;
   const int top = y + (h - SMALL.lineH - big.lineH) / 2;
   label(textX, top, SMALL, "Continue with:", ink);
-  char name[PATH_MAX_LEN], shown[PATH_MAX_LEN];
+  char name[PATH_MAX_LEN], fitted[PATH_MAX_LEN];
   stripExt(nextName, name, sizeof name);
-  truncated(big, name, cx + cw - 16 - 32 - 10 - textX, shown, sizeof shown);
-  label(textX, top + SMALL.lineH, big, shown, ink);
+  truncated(big, name, cx + cw - 16 - 32 - 10 - textX, fitted, sizeof fitted);
+  label(textX, top + SMALL.lineH, big, fitted, ink);
   iconAt(cx + cw - 10 - 32, y + (h - 32) / 2, ChevronIcon, (int)sizeof ChevronIcon, ink);
 }
 
@@ -1037,7 +1051,7 @@ static void drawButtons(void) {
 // The same read as a boarding pass: STARTED and FINISHED dates with a plane between them, the
 // book, five figures, then a perforated stub with a barcode patterned from the title and the
 // book's number overall and in its language. Drawn upright, straight onto the screen.
-static int themeFlight = 1;  // 0 = the torn ticket; toggled by a long press, kept in "theme"
+static int themeFlight = 1;  // 0 = the torn ticket; chosen in Settings, kept in "theme"
 static const char *const MONTHS[12] = {"JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"};
 
 // The plane (nose to the right, in px from its centre) turned by (c, s) in Q16 and scaled by k/16.
@@ -1204,7 +1218,14 @@ static void drawAll(void) {
   buttonsX = 16;
   buttonsY = H - BUTTON_H - 10;
   buttonsW = W - 32;
-  if (themeFlight) drawFlight(buttonsY - 12); else drawTicket(buttonsY - 12);
+  if (!shown[HOME]) {
+    static const char m[] = "Finish a book to get its ticket.";
+    dsn_text_box(20, H / 2 - 20, W - 40, 40, m, sizeof m - 1, DSN_FONT_BODY, DSN_ALIGN_CENTER, 2, 0);
+  } else if (themeFlight) {
+    drawFlight(buttonsY - 12);
+  } else {
+    drawTicket(buttonsY - 12);
+  }
   drawButtons();
   static const char hints[] = "Back\nSelect\nUp\nDown";
   dsn_button_hints(hints, sizeof hints - 1);
@@ -1237,13 +1258,53 @@ static int takeGoHome(void) {
   dsn_fs_delete(p, n);
   return 1;
 }
+
+// ---------------------------------------------------------------- the settings
+#define SETTINGS_ROW_Y 84
+#define SETTINGS_ROW_H 56
+static void readTheme(void) {
+  char p[160], t[8];
+  if (dsn_fs_read(p, inDir(p, "theme"), t, sizeof t) > 0 && t[0] == 't') themeFlight = 0;
+}
+static void writeTheme(void) {
+  char p[160];
+  const char *v = themeFlight ? "flight" : "torn";
+  dsn_fs_write(p, inDir(p, "theme"), v, slen(v));
+}
+static void drawSettings(void) {
+  const int x = 28, right = W - 28, ty = SETTINGS_ROW_Y + (SETTINGS_ROW_H - ROW.lineH) / 2;
+  const char *value = themeFlight ? "Flight ticket" : "Torn ticket";
+  dsn_clear();
+  label(x, 28, UI12B, "Settings", DSN_BLACK);
+  dsn_fill(x, 68, right - x, 2, DSN_BLACK);
+  dsn_fill_round(x - 8, SETTINGS_ROW_Y, right - x + 16, SETTINGS_ROW_H, DSN_LIGHT_GRAY, 6, DSN_CORNERS_ALL);
+  label(x, ty, ROW, "Ticket style", DSN_BLACK);
+  label(right - textWidth(ROW, value), ty, ROW, value, DSN_BLACK);
+  static const char hints[] = "Back\nChange\n\n";
+  dsn_button_hints(hints, sizeof hints - 1);
+  dsn_refresh();
+}
+static void runSettings(void) {
+  drawSettings();
+  for (;;) {
+    const unsigned e = dsn_wait_event();
+    const int t = DSN_EV_TYPE(e), y = (int)DSN_EV_Y(e);
+    if (t == DSN_EV_BACK || t == DSN_EV_SWIPE_RIGHT) return;
+    if (t != DSN_EV_CONFIRM && !(t == DSN_EV_TAP && y >= SETTINGS_ROW_Y && y < SETTINGS_ROW_Y + SETTINGS_ROW_H)) continue;
+    themeFlight = !themeFlight;
+    writeTheme();
+    drawSettings();
+  }
+}
+
 static void activate(int i) {
-  if (isHome(i)) goHome();
+  if (i == SETTINGS) { runSettings(); drawAll(); return; }
+  if (i == HOME) goHome();
   dsn_open_book(nextPath, slen(nextPath));
   dsn_exit(0);
 }
 static void backToBook(void) {
-  if (launched) dsn_exit(0);
+  if (launched || !bookPath[0]) dsn_exit(0);
   dsn_open_book(bookPath, slen(bookPath));
   dsn_exit(0);
 }
@@ -1314,32 +1375,19 @@ int main(void) {
 
   if (!finishedNow) {  // opened by hand: the last finished book
     loadStats(1);
-    if (!lastFinished[0]) {
-      dsn_clear();
-      const char *m = "Finish a book to get its ticket.";
-      dsn_text_box(20, H / 2 - 20, W - 40, 40, m, slen(m), DSN_FONT_BODY, DSN_ALIGN_CENTER, 2, 0);
-      dsn_refresh();
-      for (;;) {
-        const int t = DSN_EV_TYPE(dsn_wait_event());
-        if (t == DSN_EV_BACK || t == DSN_EV_CONFIRM || t == DSN_EV_TAP) return 0;
-      }
-    }
     scpy(bookPath, lastFinished, PATH_MAX_LEN);
     booksFinished = 0; nDbLangs = 0;
   }
-  {  // the ticket style, saved by a long press
-    char tp[160], *q = tp;
-    for (int i = 0; i < dirLen; i++) *q++ = dir[i];
-    if (q == tp || q[-1] != '/') *q++ = '/';
-    q = sput(q, "theme");
-    char t[8];
-    const int tn = dsn_fs_read(tp, (int)(q - tp), t, sizeof t);
-    if (tn > 0 && t[0] == 't') themeFlight = 0;
+  readTheme();
+  if (bookPath[0]) {
+    lookupBook();
+    loadStats(0);
+    findNext();
   }
-  lookupBook();
-  loadStats(0);
-  findNext();
-  selected = itemCount() - 1;  // focus starts on Home; Continue is one press away
+  shown[CONTINUE] = nextName[0] != 0;
+  shown[HOME] = bookPath[0] != 0;
+  shown[SETTINGS] = !launched;
+  selected = shown[HOME] ? HOME : SETTINGS;
   drawAll();
 
   for (;;) {
@@ -1348,26 +1396,13 @@ int main(void) {
     switch (t) {
       case DSN_EV_CONFIRM: activate(selected); break;
       case DSN_EV_BACK: case DSN_EV_SWIPE_RIGHT: backToBook(); break;
-      case DSN_EV_LONG_PRESS: {  // switch between the torn ticket and the flight ticket
-        if ((int)DSN_EV_Y(e) >= buttonsY) break;
-        themeFlight = !themeFlight;
-        char tp[160], *q = tp;
-        for (int i = 0; i < dirLen; i++) *q++ = dir[i];
-        if (q == tp || q[-1] != '/') *q++ = '/';
-        q = sput(q, "theme");
-        const char *v = themeFlight ? "flight" : "torn";
-        dsn_fs_write(tp, (int)(q - tp), v, slen(v));
-        drawAll();
-        continue;
-      }
-      case DSN_EV_PREV: selected = (selected + itemCount() - 1) % itemCount(); break;
-      case DSN_EV_NEXT: selected = (selected + 1) % itemCount(); break;
+      case DSN_EV_PREV: step(-1); break;
+      case DSN_EV_NEXT: step(1); break;
       case DSN_EV_TAP: {
         const int x = DSN_EV_X(e), y = DSN_EV_Y(e);
-        if (y >= buttonsY && y < buttonsY + BUTTON_H) {
-          if (x >= homeX && x < homeX + homeW) activate(itemCount() - 1);
-          if (nextName[0] && x >= contX && x < contX + contW) activate(0);
-        }
+        if (y < buttonsY || y >= buttonsY + BUTTON_H) break;
+        for (int i = 0; i < BUTTONS; i++)
+          if (shown[i] && x >= btnX[i] && x < btnX[i] + btnW[i]) { activate(i); break; }
         break;
       }
       default: break;

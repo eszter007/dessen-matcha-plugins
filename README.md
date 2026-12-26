@@ -7,7 +7,7 @@ Dessen plugin support. They bring matcha's Home, Insights, Flashcards and Ticket
 
 | Plugin | What it does |
 |---|---|
-| [Home](plugins/home) | matcha's Home as a home launcher: the book you are reading with its progress, the next six recent books as covers with New tabs, and matcha's tab bar. [User guide](plugins/home/docs/GUIDE.md) |
+| [Matcha](plugins/home) | matcha's Home as a home launcher: the book you are reading with its progress, the next six recent books as covers with New tabs, and matcha's tab bar. [User guide](plugins/home/docs/GUIDE.md) |
 | [Insights](plugins/insights) | matcha's Insights screen: streak, this week, books finished, days read, total time, longest streak, sessions, average session, month calendar, language tabs, and a page per book. [User guide](plugins/insights/docs/GUIDE.md) |
 | [Flashcards](plugins/flashcards) | matcha's Flashcards, in Rust: Anki and Migaku decks synced through [matcha-anki-server](https://github.com/eszter007/matcha-anki-server), reviewed with FSRS-5 and Anki's learning steps, burying, Easy Days and leeches. Anki cards keep their CSS; words mined in matcha show on its spine card and can be reviewed before they reach Anki, then handed over. 37 languages. [User guide](plugins/flashcards/docs/GUIDE.md) |
 | [Ticket](plugins/ticket) | matcha's end-of-book ticket: when you finish a book, a flight ticket with the dates, reading time, days and sessions, or matcha's torn ticket with a 読了 stamp. Below it: Home, and Continue with the next book. [User guide](plugins/ticket/docs/GUIDE.md) |
@@ -36,7 +36,7 @@ with support for Dessen 0.2 plugins, and plugins turned on
 Connectivity → Plugins** in CrossPoint. Other forks can have the switch in another place.
 
 The apps in `dist/` and the firmware must come from a matching Dessen version:
-these are built for 0.2.0 (`dessen` submodule at 015fbc0). Home, Ticket and
+these are built for 0.2.0 (`dessen` submodule at 015fbc0). Matcha, Ticket and
 Flashcards need a board with PSRAM. Insights runs on every board.
 
 ## Install

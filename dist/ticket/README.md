@@ -7,7 +7,8 @@ and days on the stub, your Nth book overall and in its language. Below it: Home,
 and Continue with the next book in the folder.
 
 It opens when you leave a book you read to the end. Back returns to the book.
-Open it from Plugins to see the ticket of the last book you finished.
+Open it from Plugins to see the ticket of the last book you finished, and to
+choose the ticket style in its settings: flight ticket (default) or torn ticket.
 
 The numbers come from the Insights plugin, so install that too. Text is drawn
 with matcha's own UI fonts (in fonts/), so it turns with the ticket as in
