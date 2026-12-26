@@ -104,6 +104,8 @@ one deck per language, for example **Mined German**.
 
 CrossPoint cannot save words, but it can review them: put the CSV files from matcha in `/sentence-mining`.
 
+You can also [make your own word list](../plugins/flashcards/docs/GUIDE.md#make-your-own-word-list) in the same format.
+
 ### Anki and Migaku decks
 
 You need [matcha-anki-server](https://github.com/eszter007/matcha-anki-server) and a saved Wi-Fi network on the device.

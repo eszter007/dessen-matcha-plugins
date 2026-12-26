@@ -21,6 +21,7 @@ words you mined in matcha, reviewed on the e-reader with FSRS-5 and synced back 
 - [Anki cards](#anki-cards)
 - [Words mined in matcha: the spine card](#words-mined-in-matcha-the-spine-card)
 - [Mined words before they reach Anki](#mined-words-before-they-reach-anki)
+- [Make your own word list](#make-your-own-word-list)
 - [Scheduling and vacation mode](#scheduling-and-vacation-mode)
 - [How the sync works](#how-the-sync-works)
 - [Languages](#languages)
@@ -217,6 +218,55 @@ Words matcha handed over itself are left out too.
 
 The files are read each time Flashcards opens, and need no server. CrossPoint cannot save words
 itself, but it reviews the files matcha wrote.
+
+## Make your own word list
+
+You can write a file like the ones from matcha-reader yourself, in a text editor or with a script. It needs no server.
+
+1. Save it as UTF-8 text with the name `sentences-<language>.csv`, for example `sentences-de.csv` for German or `sentences-ja.csv` for Japanese.
+2. Put it in the `/sentence-mining` folder on the SD card. If matcha-reader already made a file for this language, add your rows at the end of it.
+3. Open Flashcards. The words are in their own deck, for example **Mined German**.
+
+This is a complete file with two words:
+
+```csv
+#separator:comma
+#html:true
+#guid column:1
+#tags column:11
+#columns:GUID,Word,Reading,Sentence,Definition,Book,Author,Date,Dictionary,Furigana,Tags
+m0000000000000001,Gemütlichkeit,,Der Abend war voller <b>Gemütlichkeit</b>.,"noun, feminine<br>1. cosiness<br>2. friendly, relaxed mood",My word list,,,,,matcha
+m0000000000000002,verstehen,,"Ich <b>verstehe</b> dich nicht, sagte sie.",to understand,,,,,,matcha
+```
+
+A Japanese row with furigana:
+
+```csv
+m0000000000000001,木漏れ日,こもれび,窓から<b>木漏れ日</b>が差し込んでいた。,noun<br>1. sunlight filtering through trees,My word list,,,,木[こ]漏[も]れ 日[び],matcha
+```
+
+Both files are in the repo: [sentences-de.csv](example/sentences-de.csv) and [sentences-ja.csv](example/sentences-ja.csv).
+
+The first five lines start with `#`. Copy them as they are: Anki needs them if you import the file there. After them, each word is one row with these 11 columns, in this order:
+
+| Column | What to write | Needed |
+|---|---|---|
+| GUID | The ID of the card: `m` and exactly 16 characters from `0-9` and `a-f` | Yes |
+| Word | The word | Yes |
+| Reading | The pronunciation, for example kana, pinyin or IPA | No |
+| Sentence | A sentence with the word. Put `<b>` and `</b>` around the word to highlight it | Yes |
+| Definition | The meaning. `<br>` starts a new line. Number the lines `1.`, `2.` for a list of meanings | Yes |
+| Book | Where the sentence is from. It is at the bottom of the card | No |
+| Author, Date, Dictionary | Not on the card in this app. They go to Anki with the word. Write the date as `2026-12-26` | No |
+| Furigana | Japanese only: the reading in brackets after each kanji, with a space before a kanji that follows kana, for example `木[こ]漏[も]れ 日[び]` | No |
+| Tags | Tags for Anki, separated by spaces | No |
+
+- **Each ID must be different.** You can count up: `m0000000000000001`, `m0000000000000002`. The app skips a row with a wrong ID, and a row with an ID that is already in the file, without a message.
+- **Do not change an ID later.** Your progress belongs to it.
+- Leave a column empty when you do not need it, but keep its comma.
+- Put `"` around a text that has a comma, a line break or a `"` in it. Write a `"` inside such a text as `""`.
+- After you change the file, open Flashcards again. The app loads the file again only when its size has changed.
+- If you use the sync, your words move to Anki or Migaku like the words from matcha-reader.
 
 ## Scheduling and vacation mode
 

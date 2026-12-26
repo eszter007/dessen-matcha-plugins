@@ -1,0 +1,7 @@
+#separator:comma
+#html:true
+#guid column:1
+#tags column:11
+#columns:GUID,Word,Reading,Sentence,Definition,Book,Author,Date,Dictionary,Furigana,Tags
+m0000000000000001,Gemütlichkeit,,Der Abend war voller <b>Gemütlichkeit</b>.,"noun, feminine<br>1. cosiness<br>2. friendly, relaxed mood",My word list,,,,,matcha
+m0000000000000002,verstehen,,"Ich <b>verstehe</b> dich nicht, sagte sie.",to understand,,,,,,matcha

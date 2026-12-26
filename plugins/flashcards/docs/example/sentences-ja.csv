@@ -1,0 +1,7 @@
+#separator:comma
+#html:true
+#guid column:1
+#tags column:11
+#columns:GUID,Word,Reading,Sentence,Definition,Book,Author,Date,Dictionary,Furigana,Tags
+m0000000000000001,木漏れ日,こもれび,窓から<b>木漏れ日</b>が差し込んでいた。,noun<br>1. sunlight filtering through trees,My word list,,,,木[こ]漏[も]れ 日[び],matcha
+m0000000000000002,食べる,たべる,朝ご飯を<b>食べた</b>。,to eat,,,,,食[た]べる,matcha
