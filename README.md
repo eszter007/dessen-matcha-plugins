@@ -5,12 +5,12 @@ Apps for e-readers that run [matcha-reader](https://github.com/eszter007/matcha-
 Dessen plugin support. They bring matcha's Home, Insights, Flashcards and Ticket screens to the SD card as
 [Dessen](https://github.com/Free-Ink/dessen) apps, so the firmware itself needs no changes.
 
-| Plugin | What it does |
-|---|---|
-| [Matcha](plugins/home) | matcha's Home as a home launcher: the book you are reading with its progress, the next six recent books as covers with New tabs, and matcha's tab bar. [User guide](plugins/home/docs/GUIDE.md) |
-| [Insights](plugins/insights) | matcha's Insights screen: streak, this week, books finished, days read, total time, longest streak, sessions, average session, month calendar, language tabs, and a page per book. [User guide](plugins/insights/docs/GUIDE.md) |
-| [Flashcards](plugins/flashcards) | matcha's Flashcards, in Rust: Anki and Migaku decks synced through [matcha-anki-server](https://github.com/eszter007/matcha-anki-server), reviewed with FSRS-5 and Anki's learning steps, burying, Easy Days and leeches. Anki cards keep their CSS; words mined in matcha show on its spine card and can be reviewed before they reach Anki, then handed over. 37 languages. [User guide](plugins/flashcards/docs/GUIDE.md) |
-| [Ticket](plugins/ticket) | matcha's end-of-book ticket: when you finish a book, a flight ticket with the dates, reading time, days and sessions, or matcha's torn ticket with a 読了 stamp. Below it: Home, and Continue with the next book. [User guide](plugins/ticket/docs/GUIDE.md) |
+| Plugin | Latest release | What it does |
+|---|---|---|
+| [Matcha](plugins/home) | [launcher 0.1](https://github.com/eszter007/dessen-matcha-plugins/releases/tag/launcher-v0.1) | matcha's Home as a home launcher: the book you are reading with its progress, the next six recent books as covers with New tabs, and matcha's tab bar. [User guide](plugins/home/docs/GUIDE.md) |
+| [Insights](plugins/insights) | [insights 0.1](https://github.com/eszter007/dessen-matcha-plugins/releases/tag/insights-v0.1) | matcha's Insights screen: streak, this week, books finished, days read, total time, longest streak, sessions, average session, month calendar, language tabs, and a page per book. [User guide](plugins/insights/docs/GUIDE.md) |
+| [Flashcards](plugins/flashcards) | [flashcards 0.1](https://github.com/eszter007/dessen-matcha-plugins/releases/tag/flashcards-v0.1) | matcha's Flashcards, in Rust: Anki and Migaku decks synced through [matcha-anki-server](https://github.com/eszter007/matcha-anki-server), reviewed with FSRS-5 and Anki's learning steps, burying, Easy Days and leeches. Anki cards keep their CSS; words mined in matcha show on its spine card and can be reviewed before they reach Anki, then handed over. 37 languages. [User guide](plugins/flashcards/docs/GUIDE.md) |
+| [Ticket](plugins/ticket) | [ticket 0.1](https://github.com/eszter007/dessen-matcha-plugins/releases/tag/ticket-v0.1) | matcha's end-of-book ticket: when you finish a book, a flight ticket with the dates, reading time, days and sessions, or matcha's torn ticket with a 読了 stamp. Below it: Home, and Continue with the next book. [User guide](plugins/ticket/docs/GUIDE.md) |
 
 <p>
 <img src="plugins/home/docs/img/home.png" width="160" alt="Home">
@@ -41,9 +41,12 @@ Flashcards need a board with PSRAM. Insights runs on every board.
 
 ## Install
 
-Copy a folder from [`dist/`](dist) to `/plugins/` on the SD card, then restart
-the device so the plugin's event subscription is picked up. It shows up under
-**Home → Plugins**.
+1. Download the zip of a plugin from its latest release (links in the table above) and unzip it.
+2. Copy the folder inside to `/plugins/` on the SD card. When you update, copy it over the old
+   one and do not delete the old one first: your settings and data are in the same folder.
+3. Restart the device. The plugin shows up under **Home → Plugins**.
+
+[`dist/`](dist) has the same folders, built from the current source.
 
 The [user guide](docs/USER_GUIDE.md) explains setup and use of all four apps.
 

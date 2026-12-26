@@ -1,4 +1,5 @@
 {
+  "version": "0.1",
   "title": "Insights",
   "description": "Reading streaks, time and days read, by language"
 }

@@ -27,8 +27,8 @@ You need [matcha-reader](https://github.com/eszter007/matcha-reader),
 [CrossPoint](https://github.com/crosspoint-reader/crosspoint-reader) or another CrossPoint fork, with support for
 Dessen 0.2 plugins or newer.
 
-1. Copy the folders you want from [`dist/`](../dist) to `/plugins/` on the SD card. For example, `dist/insights`
-   becomes `/plugins/insights`. Flashcards needs about 170 MB, almost all of it fonts. The others need under 4 MB.
+1. Download the apps you want from their [latest releases](../README.md), unzip them and copy the folders to
+   `/plugins/` on the SD card, for example `/plugins/insights`. Flashcards needs about 170 MB, almost all of it fonts. The others need under 4 MB.
 2. Turn plugins on. They are off by default.
    - matcha-reader: **Settings → System → Plugins**
    - CrossPoint: **Settings → Connectivity → Plugins**
