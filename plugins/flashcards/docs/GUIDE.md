@@ -3,9 +3,16 @@
 matcha's Flashcards as a Dessen plugin for
 [matcha-reader](https://github.com/eszter007/matcha-reader),
 [CrossPoint](https://github.com/crosspoint-reader/crosspoint-reader) and other CrossPoint forks with
-Dessen plugin support: your Anki and Migaku decks, and the
-words you mined in matcha, reviewed on the e-reader with FSRS-5 and synced back through
-[matcha-anki-server](https://github.com/eszter007/matcha-anki-server).
+Dessen plugin support. It reviews cards on the e-reader with FSRS-5. The cards can come from three places:
+
+| Cards from | What you need |
+|---|---|
+| A word list: [words mined in matcha](#words-mined-in-matcha-the-spine-card), or [a list you make yourself](#make-your-own-word-list) | Nothing else. No server, no Wi-Fi |
+| Anki | [matcha-anki-server](https://github.com/eszter007/matcha-anki-server) and [the sync](#set-up-the-sync) |
+| Migaku | [matcha-anki-server](https://github.com/eszter007/matcha-anki-server) and [the sync](#set-up-the-sync) |
+
+Use one of them, or any combination. You do not need a word list to review Anki or Migaku decks, and you do not
+need Anki or Migaku to review a word list.
 
 <p>
 <img src="img/deck-list.png" width="200" alt="Deck list">
@@ -32,11 +39,11 @@ words you mined in matcha, reviewed on the e-reader with FSRS-5 and synced back 
 
 You need:
 
-- matcha-reader, CrossPoint or another CrossPoint fork with Dessen 0.2 plugins, and plugins turned on (**Settings → System →
-  Plugins** in matcha-reader, **Settings → Connectivity → Plugins** in CrossPoint).
+- matcha-reader, CrossPoint or another CrossPoint fork with Dessen 0.2 plugins, and plugins turned on (**Settings → Plugins →
+  Use Plugins** in matcha-reader, **Settings → Connectivity → Plugins** in CrossPoint).
 - A board with PSRAM: the plugin uses 2.5 MB of app memory.
 - About 170 MB free on the SD card, almost all of it fonts.
-- For Anki and Migaku decks: [matcha-anki-server](https://github.com/eszter007/matcha-anki-server)
+- Only for Anki or Migaku decks: [matcha-anki-server](https://github.com/eszter007/matcha-anki-server)
   running on your network, connected to Anki (and to Migaku if you use it).
 
 Copy [`dist/flashcards`](../../../dist/flashcards) to `/plugins/flashcards` on the SD card and
@@ -49,6 +56,8 @@ Insights. Versions of matcha-reader that cannot do that show no tab bar in Flash
 app is installed.
 
 ## Set up the sync
+
+Only for Anki and Migaku. Skip this if you only review a word list.
 
 Open Flashcards and choose the settings icon at the right of the title (or press Up from the
 first row, then Confirm).

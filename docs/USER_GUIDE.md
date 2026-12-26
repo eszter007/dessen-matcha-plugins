@@ -16,7 +16,7 @@ used together.
 |---|---|---|
 | [Matcha](#matcha) | Replaces the Home screen: your current book, six more covers and a tab bar | Boards with PSRAM |
 | [Insights](#insights) | Shows how much and how often you read | Every board |
-| [Flashcards](#flashcards) | Reviews Anki and Migaku cards, and words you saved in matcha | Boards with PSRAM |
+| [Flashcards](#flashcards) | Reviews Anki decks, Migaku decks or a word list; each works on its own | Boards with PSRAM |
 | [Ticket](#ticket) | Shows a ticket when you finish a book | Boards with PSRAM |
 
 The X3 and X4 have no PSRAM: only Insights runs there. The other apps appear in the plugin list, but do not open.
@@ -102,6 +102,9 @@ sessions until the app collects them.
 <img src="../plugins/flashcards/docs/img/anki-kaishi-back.png" width="180" alt="An Anki card">
 </p>
 
+Flashcards reviews Anki decks, Migaku decks or a word list: words you saved in matcha, or a list you made yourself. Use one
+of them, or any combination. None of them needs the others.
+
 ### Words you saved in matcha
 
 This needs no server and no Wi-Fi. matcha saves each word with its sentence in
@@ -127,7 +130,7 @@ You need [matcha-anki-server](https://github.com/eszter007/matcha-anki-server) a
 
 The first sync loads all cards and can take long for a big deck. Later syncs load only what changed.
 
-A sync also moves the words you saved in matcha to Anki. They get their own decks there, such as `Matcha::Deutsch`, and
+If you also have words saved in matcha, a sync moves them to Anki. They get their own decks there, such as `Matcha::Deutsch`, and
 keep the reviews you already did. **Mined Words To** chooses Anki (the default) or Migaku.
 
 ### Reviewing

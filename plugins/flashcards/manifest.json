@@ -1,1 +1,1 @@
-{"version":"0.1","title":"Flashcards","description":"Review your Anki and Migaku decks, synced through matcha-anki-server","requires":["psram"]}
+{"version":"0.1","title":"Flashcards","description":"Review Anki decks, Migaku decks or a word list. Each works on its own","requires":["psram"]}
