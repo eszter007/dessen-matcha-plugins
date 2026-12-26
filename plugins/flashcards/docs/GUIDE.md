@@ -40,8 +40,8 @@ You need:
   running on your network, connected to Anki (and to Migaku if you use it).
 
 Copy [`dist/flashcards`](../../../dist/flashcards) to `/plugins/flashcards` on the SD card and
-restart the device. Flashcards shows up under **Home → Plugins**, and as a tab in the tab bar of
-the Insights and Flashcards plugins.
+restart the device. Flashcards shows up under **Home → Plugins** (**Settings → Plugins** in
+matcha-reader's Cover Grid theme), and as a tab in the tab bar of the Insights and Flashcards plugins.
 
 ## Set up the sync
 

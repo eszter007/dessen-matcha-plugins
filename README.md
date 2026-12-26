@@ -44,7 +44,8 @@ Flashcards need a board with PSRAM. Insights runs on every board.
 1. Download the zip of a plugin from its latest release (links in the table above) and unzip it.
 2. Copy the folder inside to `/plugins/` on the SD card. When you update, copy it over the old
    one and do not delete the old one first: your settings and data are in the same folder.
-3. Restart the device. The plugin shows up under **Home → Plugins**.
+3. Restart the device. The plugin shows up under **Home → Plugins**. In matcha-reader's
+   Cover Grid theme, the default on touch devices, it is under **Settings → Plugins** instead.
 
 [`dist/`](dist) has the same folders, built from the current source.
 

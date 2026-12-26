@@ -17,7 +17,8 @@ There are two styles, a flight ticket (the default) and matcha's ticket torn in 
 
 ## Change the style
 
-Open Ticket from **Home → Plugins** and choose the settings button at the right end of the bottom row.
+Open Ticket from **Home → Plugins** (**Settings → Plugins** in matcha-reader's Cover Grid theme) and
+choose the settings button at the right end of the bottom row.
 **Ticket style** switches between **Flight ticket** (the default) and **Torn ticket**. The choice is
 kept. At the end of a book the ticket has no settings button.
 

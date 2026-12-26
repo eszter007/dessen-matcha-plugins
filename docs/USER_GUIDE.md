@@ -34,7 +34,8 @@ Dessen 0.2 plugins or newer.
    - CrossPoint: **Settings → Connectivity → Plugins**
    - Other forks: look for **Plugins** in the settings
 3. Restart the device. Insights and Ticket start to collect your reading only after a restart.
-4. Open an app from **Home → Plugins**.
+4. Open an app from **Home → Plugins**. In matcha-reader's Cover Grid theme, the default on touch devices, the list is
+   under **Settings → Plugins** instead.
 
 To update an app, copy the new folder over the old one. Your settings, decks and statistics are in other files in the
 same folder, so do not delete the folder first.
@@ -151,8 +152,8 @@ from it.
 
 - **Home** goes to the Home screen. **Continue with** opens the next book in the same folder. Back returns to the book.
 - There are two styles, the flight ticket (default) and the torn ticket. To change the style, open Ticket from
-  **Home → Plugins**, choose the settings button beside **Go to Home**, then **Ticket style**. The choice is kept.
-- Open Ticket from **Home → Plugins** to see the ticket of the last book you finished.
+  the plugin list, choose the settings button beside **Go to Home**, then **Ticket style**. The choice is kept.
+- Open Ticket from the plugin list to see the ticket of the last book you finished.
 
 [More about Ticket](../plugins/ticket/docs/GUIDE.md)
 
