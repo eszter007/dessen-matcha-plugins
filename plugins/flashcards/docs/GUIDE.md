@@ -60,12 +60,14 @@ matcha-reader's built-in Home in the Cover Grid theme).
 5. Paste (Cmd+V or Ctrl+V). When the computer asks, choose **Replace** for all files.
 6. Wait until copying is finished, eject the card and restart the e-reader.
 
-Your decks, settings and progress stay.
+**Why only the content, and not the whole folder?** The app saves your decks, settings and progress in the same `flashcards` folder on the card. If you replace the whole folder, a Mac deletes the old one first, and your data with it. If you copy only the content, just the app's own files are replaced and your data stays.
 
-**Careful:** paste *inside* the `flashcards` folder on the card. Do not replace the folder itself, or your decks and progress are gone.
+**What can I delete?** Only these folders, left over from version 0.1, in `/plugins/flashcards/`. The new version does not use them:
 
-Version 0.1 leaves the folders `hyph` and `i18n` on the card, and on Windows also old files in `fonts`. The
-new version does not use them. You can delete `hyph` and `i18n` at any time, and `fonts` before step 5.
+- `hyph`
+- `i18n`
+
+You do not have to delete them, they only take up space. Do not delete anything else there: files such as `config.json` (your settings) and those ending in `.state` (your progress) are yours.
 
 Without the [Insights](../../insights/docs/GUIDE.md) app, the Insights tab opens matcha-reader's own
 Insights. Versions of matcha-reader that cannot do that show no tab bar in Flashcards until the Insights
