@@ -51,17 +51,21 @@ restart the device. Flashcards shows up under **Home â†’ Plugins** (**Settings â
 matcha-reader's Cover Grid theme), and as a tab where Home has a tab bar (the Matcha launcher, or
 matcha-reader's built-in Home in the Cover Grid theme).
 
-**To update from 0.1:**
+**To update:**
 
-1. In `/plugins/flashcards/` on the card, delete only the folders `fonts`, `hyph` and `i18n`. Keep
-   everything else: it is your settings, decks, pictures and progress.
-2. Open the new `flashcards` folder on your computer and copy what is inside into
-   `/plugins/flashcards/` on the card:
-   - Replace: `app.bin`, `manifest.json`, `device.json`, `README.md`
-   - New: the folder `fonts`, `translations.bin`, `hyphenation.bin`
-3. Restart the device.
+1. Turn on USB file transfer on the e-reader and connect it to your computer, or put its SD card into the computer.
+2. Download the zip of the newest [release](https://github.com/eszter007/dessen-matcha-plugins/releases) and unzip it. You get a folder named `flashcards`.
+3. Open that folder. Select everything in it (Mac: Cmd+A, Windows: Ctrl+A) and copy it (Cmd+C or Ctrl+C).
+4. On the SD card, open the folder `plugins`, then the folder `flashcards`. You now see `app.bin` and many other files.
+5. Paste (Cmd+V or Ctrl+V). When the computer asks, choose **Replace** for all files.
+6. Wait until copying is finished, eject the card and restart the e-reader.
 
-Do not replace the whole `flashcards` folder, or your decks and progress are gone.
+Your decks, settings and progress stay.
+
+**Careful:** paste *inside* the `flashcards` folder on the card. Do not replace the folder itself, or your decks and progress are gone.
+
+Version 0.1 leaves the folders `hyph` and `i18n` on the card, and on Windows also old files in `fonts`. The
+new version does not use them. You can delete `hyph` and `i18n` at any time, and `fonts` before step 5.
 
 Without the [Insights](../../insights/docs/GUIDE.md) app, the Insights tab opens matcha-reader's own
 Insights. Versions of matcha-reader that cannot do that show no tab bar in Flashcards until the Insights
