@@ -76,7 +76,7 @@ Under **Flashcards Sync**:
 | Anki Decks | The Anki decks to review, comma separated, as Anki names them (`Kaishi 1.5k, Spanish::Verbs`) |
 | Migaku Decks | The same for Migaku decks |
 | Mined Words To | Where words mined in matcha go: Anki or Migaku |
-| Anki Server / Anki Key | Only to reach Anki on another server (Anki Desktop) than the shared one |
+| Anki Server / Anki Key | Only if Anki runs on a different matcha-anki-server than the one above. Anki on your computer (AnkiConnect) does not work here |
 | Migaku Server / Migaku Key | The same for Migaku |
 | Test Connection | Connects to each server and checks the key, without syncing |
 
