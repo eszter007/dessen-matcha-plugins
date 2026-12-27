@@ -56,17 +56,16 @@ matcha-reader's built-in Home in the Cover Grid theme).
 1. Download the zip of the newest [release](https://github.com/eszter007/dessen-matcha-plugins/releases) and unzip it.
 2. Open the new `flashcards` folder. Select everything in it and copy it.
 3. Connect the e-reader with USB file transfer. On it, open `plugins`, then `flashcards`.
-4. Paste. Click **Replace** for all files.
-5. Eject the e-reader and restart it.
+4. Only when you update from version 0.1: delete these three folders there: `fonts`, `hyph` and `i18n`. They
+   are old files of the app. Delete nothing else.
+5. Paste. Click **Replace** for all files. This also brings the new `fonts` folder.
+6. Eject the e-reader and restart it.
 
 **Why only the content, and not the whole folder?** The app saves your decks, settings and progress in the same `flashcards` folder on the card. If you replace the whole folder, a Mac deletes the old one first, and your data with it. If you copy only the content, just the app's own files are replaced and your data stays.
 
-**What can I delete?** Only these folders, left over from version 0.1, in `/plugins/flashcards/`. The new version does not use them:
-
-- `hyph`
-- `i18n`
-
-You do not have to delete them, they only take up space. Do not delete anything else there: files such as `config.json` (your settings) and those ending in `.state` (your progress) are yours.
+**What can I delete?** Only `fonts`, `hyph` and `i18n` from version 0.1, before you paste. If you leave them,
+the app still works, but the old files take up space. Everything else stays: files such as `config.json`
+(your settings) and those ending in `.state` (your progress) are yours.
 
 Pictures that version 0.1 left out do not come back by themselves. A card gets its pictures again after you
 edit it in Anki and sync.
