@@ -1,6 +1,6 @@
 //! Drawing with matcha's own fonts: text is composed into 1-bit canvases in app memory and drawn
 //! as bitmaps, so CJK and Latin look as they do in matcha whatever fonts the firmware has.
-use crate::dsn;
+use crate::{dsn, pack};
 use alloc::{string::String, vec, vec::Vec};
 
 /// A 1-bit image, set bit = ink, 32 pixels to a word (pixel x is bit 31 - x % 32).
@@ -169,8 +169,9 @@ pub fn blit(c: &Canvas, x: i32, y: i32, color: u32) {
 }
 
 // ---------------------------------------------------------------- fonts
-// fonts/<face>/<block>.bin from tools/matcha_fonts.py: u16 count, count x {u16 low, u8 w, u8 h,
-// u16 advance (12.4), i16 left, i16 top, u32 offset}, then 1-bit bitmaps.
+// A face is an entry of a pack in fonts/ (pack.rs), in blocks of 256 code points: u16 count, count x
+// {u16 low, u8 w, u8 h, u16 advance (12.4), i16 left, i16 top, u32 offset}, then 1-bit bitmaps. The
+// big CJK faces' blocks end after the table: the offsets are the bitmaps' places in the pack.
 const FACE_DIR: [&str; 53] = [
     "s", "r10", "b10", "r12", "b12", "j8", "j12", "c8", "c12", "n14", "n14b", "k14", "hero", "n18b", "n12", "n12b", "n12i", "sp", "spk",
     "spmj", "spkj", "spkt", "spkk", "k14j", "k14t", "k14k", "sym",
@@ -388,38 +389,15 @@ fn glyph_in(face: u8, cp: u32) -> Option<Glyph> {
     cache[slot] = Some((face, cp, g));
     g
 }
-/// Faces whose glyphs are read one by one: the CJK ones, 50 KB a block in the text sizes and up to
-/// 173 KB in the large ones, of which a card needs a glyph or two. The text sizes' kana are read
-/// whole, as a Japanese card needs most of them.
-fn by_glyph(face: u8, blk: u8) -> bool {
-    match face {
-        SPK | SPMJ | SPKJ | SPKT | SPKK | K32 | K32J | K32T | K32K => true,
-        K14 | K14J | K14T | K14K | K20 | K20J | K20T | K20K => blk != 0x30,
-        _ => false,
-    }
-}
 const ENTRY: usize = 14;
+const SQUEEZED: usize = 1 << 31;
 fn glyph_lookup(face: u8, cp: u32) -> Option<Glyph> {
     if cp > 0xFFFF {
         return None;
     }
     let blk = (cp >> 8) as u8;
-    let path = || crate::store::path(&alloc::format!("fonts/{}/{:02x}.bin", face_dir(face), blk));
-    let single = by_glyph(face, blk);
-    let b = cached(face, blk, WHOLE, || {
-        if !single {
-            return crate::store::read(&path()).filter(|d| d.len() > 2);
-        }
-        // The index alone: the count and at most 256 entries.
-        let mut d = crate::store::uninit(2 + 256 * ENTRY);
-        let n = dsn::fs_read_at(&path(), 0, &mut d);
-        if n <= 2 {
-            return None;
-        }
-        d.truncate((n as usize).min(2 + u16::from_le_bytes([d[0], d[1]]) as usize * ENTRY));
-        d.shrink_to_fit();
-        Some(d)
-    })?;
+    let pack = face_pack(face);
+    let b = cached(face, blk, WHOLE, || pack::block(pack, face_dir(face), blk as u32).filter(|d| d.len() > 2))?;
     let n = (u16::from_le_bytes([b[0], b[1]]) as usize).min((b.len() - 2) / ENTRY);
     let want = (cp & 0xff) as u16;
     let (mut lo, mut hi) = (0, n);
@@ -433,16 +411,17 @@ fn glyph_lookup(face: u8, cp: u32) -> Option<Glyph> {
             hi = mid;
         } else {
             let (w, h) = (e[2] as usize, e[3] as usize);
-            let off = 2 + n * ENTRY + u32::from_le_bytes([e[10], e[11], e[12], e[13]]) as usize;
-            let bits = if single {
+            let off = u32::from_le_bytes([e[10], e[11], e[12], e[13]]) as usize;
+            let bitmaps = 2 + n * ENTRY;
+            let bits = if b.len() == bitmaps {
+                let size = (w * h + 7) / 8;
                 cached(face, blk, cp, || {
-                    let mut d = crate::store::uninit((w * h + 7) / 8);
-                    let got = if d.is_empty() { 0 } else { dsn::fs_read_at(&path(), off, &mut d) };
-                    d.truncate(got.max(0) as usize);
-                    Some(d)
+                    // A squeezed bitmap is shorter than `size`, and ends by itself.
+                    let d = pack::read(pack, off & !SQUEEZED, size)?;
+                    Some(if off & SQUEEZED != 0 { pack::unsqueeze(&d, w, size) } else { d })
                 })?
             } else {
-                &b[off.min(b.len())..]
+                &b[(bitmaps + off).min(b.len())..]
             };
             return Some(Glyph {
                 w: e[2],
@@ -526,6 +505,20 @@ pub fn detect_script<'a>(texts: impl Iterator<Item = &'a str> + Clone) -> Script
 pub const CARD_FACE0: u8 = 53;
 fn face_dir(face: u8) -> &'static str {
     if face >= CARD_FACE0 { crate::cardfaces::FACES[(face - CARD_FACE0) as usize].0 } else { FACE_DIR[face as usize] }
+}
+/// The pack a face is in (GROUPS in tools/pack_data.py).
+fn face_pack(face: u8) -> &'static str {
+    match face_dir(face).as_bytes() {
+        [b'k', b'1', ..] => "fonts/cjk-14.bin",
+        [b'k', b'2', ..] => "fonts/cjk-20.bin",
+        [b'k', b'3', ..] => "fonts/cjk-32.bin",
+        [b's', b'p', _, ..] => "fonts/cjk-serif.bin",
+        [b'c', b's', ..] => "fonts/serif.bin",
+        [b'c', b'n', ..] => "fonts/sans.bin",
+        [b'a', b'r', ..] => "fonts/arabic.bin",
+        [b'h', b'e', b'1' | b'2', ..] => "fonts/hebrew.bin",
+        _ => "fonts/ui.bin",
+    }
 }
 fn face_asc(face: u8) -> i32 {
     if face >= CARD_FACE0 { crate::cardfaces::FACES[(face - CARD_FACE0) as usize].1 } else { FACE_ASC[face as usize] }

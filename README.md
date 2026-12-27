@@ -64,11 +64,13 @@ make
 Needs a RISC-V GCC; the one PlatformIO installs for ESP32-C3/S3 is used by
 default (`RISCV=` to point elsewhere). Output goes to `dist/<plugin>/`.
 
-Rust plugins (a `Cargo.toml` in the plugin folder) also need Rust with the
-bare-metal RV32IM target: `rustup target add riscv32im-unknown-none-elf`. They
-use Dessen's generated Rust wrappers (`dessen/sdk/dessen.rs`, `include!`d), and
-Cargo builds a static library exporting `main`, linked with the SDK's own
-`crt0.S` and `app.ld` like a C app.
+Rust plugins (a `Cargo.toml` in the plugin folder) also need Rust from
+[rustup](https://rustup.rs), which installs the version in `rust-toolchain.toml`
+by itself, and Python 3. They use Dessen's Rust SDK (`dessen/sdk/rust`) and are
+Dessen CLI apps: `dsn check`, `dsn build` and `dsn report` work in
+`plugins/flashcards`. `dsn build` makes only the program; `make` also packs the
+fonts and texts, so use `make` for the folder on the SD card. `dsn test` gives an
+app 1 MB of memory, so it cannot run Flashcards, which needs 2.5 MB.
 
 The Ticket's fonts are generated from a matcha-reader checkout:
 
@@ -93,6 +95,9 @@ the Noto CJK fonts from [notofonts/noto-cjk](https://github.com/notofonts/noto-c
   the ideographs only Traditional Chinese uses.
 - `hyph/`: `python3 tools/matcha_hyph.py ../matcha-reader-migaku plugins/flashcards` (matcha's
   Liang patterns).
+- `make` packs all of these with `tools/pack_data.py` into 9 font files, `translations.bin` and
+  `hyphenation.bin`. A character that several fonts have is stored once, and the two largest
+  Chinese, Japanese and Korean sizes are compressed.
 - `i18n/`: one JSON file per language code the firmware stores (`/.crosspoint/settings.json`);
   `EN.json` is the source.
   `tools/anki_terms.py` (run with matcha-anki-server's Python, which has the `anki` package) puts

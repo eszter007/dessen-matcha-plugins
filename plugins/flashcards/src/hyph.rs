@@ -1,6 +1,6 @@
 //! Liang hyphenation, ported from matcha-reader (lib/Epub/Epub/hyphenation).
 //!
-//! Tries come from `hyph/<lang>.bin` in the plugin folder (written by
+//! Tries come from `hyph/<lang>.bin`, packed in hyphenation.bin (written by
 //! tools/matcha_hyph.py): 12-byte header (magic "HYP1", root offset u32 LE,
 //! min prefix, min suffix, alphabet 0=Latin 1=Cyrillic, reserved) followed by
 //! matcha's serialized Typst-style binary trie, unchanged.
@@ -46,7 +46,7 @@ fn patterns(lang: &str) -> Option<Patterns<'static>> {
     let idx = match tries.iter().position(|t| t.lang == lang) {
         Some(i) => i,
         None => {
-            let data = crate::store::read(&crate::store::path(&alloc::format!("hyph/{}.bin", lang)))
+            let data = crate::pack::block("hyphenation.bin", &lang, 0)
                 .filter(|d| d.len() > 12 && &d[..4] == b"HYP1");
             tries.push(Trie { lang, data });
             tries.len() - 1

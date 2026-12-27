@@ -6,6 +6,7 @@
 //!   <key>.state  progress: u16 day, u16 new today, then 24-byte CardState records sorted by id
 //!   <key>.log    ratings not yet sent to Anki, 24 bytes each
 //!   <key>.steps  when cards between learning steps fall due: u64 card, i64 unix seconds
+//!   <key>.pics   pictures of stored cards a broken-off sync has not fetched yet: a JSON list
 //! A deck key is "a<id>" for an Anki deck and "m<id>" for a Migaku one.
 use crate::{dsn, fsrs};
 use alloc::{format, string::String, vec, vec::Vec};

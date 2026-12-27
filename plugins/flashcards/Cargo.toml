@@ -6,15 +6,19 @@ description = "matcha-reader's Flashcards (Anki and Migaku) as a dessen app"
 license = "MIT"
 publish = false
 
-[lib]
-path = "src/lib.rs"
-crate-type = ["staticlib"]
+# The Dessen CLI (dsn) checks, builds and measures the app from this folder; `make` in the
+# repository's root also packs its fonts and texts.
+[[bin]]
+name = "flashcards"
+path = "src/main.rs"
+test = false
+bench = false
 
 [dependencies]
 serde_json = { version = "1", default-features = false, features = ["alloc"] }
 miniz_oxide = { version = "0.8", default-features = false, features = ["with-alloc"] }
 libm = "0.2"
-linked_list_allocator = { version = "0.10", default-features = false }
+dessen = { path = "../../dessen/sdk/rust", features = ["heap"] }
 
 [profile.release]
 opt-level = "s"

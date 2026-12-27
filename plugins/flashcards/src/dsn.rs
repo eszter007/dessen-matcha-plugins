@@ -1,9 +1,7 @@
-//! The dessen calls this app uses: Dessen's own generated wrappers, plus the constants from
-//! dessen_abi.h and a few conveniences in the app's own types.
+//! The Dessen SDK's calls, plus a few conveniences in the app's own types.
 #![allow(dead_code)]
 
-// The calls themselves: Dessen's generated Rust wrappers (sdk/dessen.rs, from abi/freeink.api).
-include!("../../../dessen/sdk/dessen.rs");
+pub use dessen::*;
 
 pub const WHITE: u32 = 0;
 pub const BLACK: u32 = 1;

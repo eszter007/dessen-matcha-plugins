@@ -1,6 +1,6 @@
 //! The plugin's words in the firmware's language, which it keeps in
 //! /.crosspoint/settings.json ("language": "DE", matcha's language codes), and the plugin folder
-//! holds i18n/<code>.json for each. A missing word falls back to English.
+//! holds a JSON table for each in translations.bin (i18n/<code>.json here). A missing word falls back to English.
 use crate::store;
 use alloc::{string::String, vec::Vec};
 use serde_json::Value;
@@ -19,7 +19,9 @@ fn table() -> &'static Table {
             .and_then(|b| serde_json::from_slice::<Value>(&b).ok())
             .and_then(|v| v.get("language").and_then(|l| l.as_str()).map(String::from))
             .unwrap_or_else(|| String::from("EN"));
-        let load = |c: &str| store::read_json(&alloc::format!("i18n/{}.json", c)).unwrap_or(Value::Null);
+        let load = |c: &str| crate::pack::block("translations.bin", c, 0)
+            .and_then(|b| serde_json::from_slice(&b).ok())
+            .unwrap_or(Value::Null);
         *t = Some(Table { lang: if code == "EN" { Value::Null } else { load(&code) }, en: load("EN"), code });
     }
     t.as_ref().unwrap()

@@ -248,6 +248,12 @@ fn sync_deck(client: &mut Client, svc: &Service, name: &str, key: &str, server_i
     // The new cards, packed by the server in the device's own chunk format: each chunk is
     // written as it arrives; the index only now and then.
     sides.defer_index();
+    // Pictures a sync that broke off still owes the cards it had stored.
+    let pics = format!("{}.pics", key);
+    if let Some(names) = store::read_json(&pics) {
+        fetch_images(client, &names)?;
+        store::delete_file(&pics);
+    }
     client.keep_buffer = true;
     let (mut done, mut since_index) = (0, 0);
     while done < missing.len() {
@@ -265,6 +271,10 @@ fn sync_deck(client: &mut Client, svc: &Service, name: &str, key: &str, server_i
                 p += 5 + n;
                 if kind == 1 {
                     header = serde_json::from_slice(data).unwrap_or(Value::Null);
+                    // Noted before the cards are stored: stored cards are not asked for again.
+                    if header["images"].as_array().is_some_and(|a| !a.is_empty()) {
+                        ok &= store::write_json(&pics, &header["images"]);
+                    }
                 } else if kind == 2 {
                     let ids = chunk_ids(data);
                     ok &= sides.add_chunk(&ids, data);
@@ -304,8 +314,13 @@ fn sync_deck(client: &mut Client, svc: &Service, name: &str, key: &str, server_i
                 }
             }
         }
-        for img in header["images"].as_array().into_iter().flatten().filter_map(|v| v.as_str()) {
-            fetch_image(client, img);
+        if header["images"].as_array().is_some_and(|a| !a.is_empty()) {
+            if let Err(e) = fetch_images(client, &header["images"]) {
+                client.keep_buffer = false;
+                sides.flush_index();
+                return Err(e);
+            }
+            store::delete_file(&pics);
         }
         done += covered.max(1);
         since_index += covered;
@@ -386,14 +401,29 @@ fn chunk_ids(b: &[u8]) -> Vec<u64> {
 pub fn image_file(name: &str) -> String {
     format!("img-{:08x}.bit", store::fnv1a(name.as_bytes()))
 }
-fn fetch_image(client: &mut Client, name: &str) {
+/// Fetches the pictures the device does not have. Fails only when the server is out of reach; a
+/// picture it does not have or cannot read is left out.
+fn fetch_images(client: &mut Client, names: &Value) -> Result<(), Error> {
+    for name in names.as_array().into_iter().flatten().filter_map(|v| v.as_str()) {
+        match fetch_image(client, name) {
+            Err(e) if matches!(e.kind, Kind::Network | Kind::Http(502..=504)) => return Err(e),
+            _ => {}
+        }
+    }
+    Ok(())
+}
+fn fetch_image(client: &mut Client, name: &str) -> Result<(), Error> {
     let file = image_file(name);
     if store::read_file(&file).is_some() {
-        return;
+        return Ok(());
     }
     // Ready for the panel from the server (device.picture: any format, scaled and dithered there);
     // a server without it sends the PNG, decoded here.
-    if let Ok(p) = client.call("device.picture", json!({"filename": name, "maxWidth": 380, "maxHeight": 320})) {
+    let picture = client.call("device.picture", json!({"filename": name, "maxWidth": 380, "maxHeight": 320}));
+    if let Err(Error { kind: Kind::Network | Kind::Http(502..=504), .. }) = picture {
+        return picture.map(|_| ());
+    }
+    if let Ok(p) = picture {
         let (w, h) = (p["width"].as_u64().unwrap_or(0) as u16, p["height"].as_u64().unwrap_or(0) as u16);
         if let Some(bits) = p.get("bits").and_then(|b| b.as_str()).and_then(base64) {
             if w > 0 && h > 0 && bits.len() == (w as usize).div_ceil(8) * h as usize {
@@ -402,18 +432,18 @@ fn fetch_image(client: &mut Client, name: &str) {
                 out.extend_from_slice(&h.to_le_bytes());
                 out.extend_from_slice(&bits);
                 store::write_file(&file, &out);
-                return;
+                return Ok(());
             }
         }
     }
     // Only PNG is decoded here: anything else is asked for as "<file>.png", which
     // matcha-anki-server sends converted (as it does WebP for the firmware).
     let request = if name.to_ascii_lowercase().ends_with(".png") { String::from(name) } else { format!("{}.png", name) };
-    let Ok(r) = client.call("media.get", json!({"filename": request})) else { return };
-    let Some(data) = r.get("data").and_then(|d| d.as_str()).and_then(base64) else { return };
-    if let Some(bits) = png::to_bits(&data, 380, 320) {
+    let r = client.call("media.get", json!({"filename": request}))?;
+    if let Some(bits) = r.get("data").and_then(|d| d.as_str()).and_then(base64).and_then(|d| png::to_bits(&d, 380, 320)) {
         store::write_file(&file, &bits);
     }
+    Ok(())
 }
 fn base64(s: &str) -> Option<Vec<u8>> {
     let val = |c: u8| -> Option<u32> {

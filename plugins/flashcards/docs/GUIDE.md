@@ -42,7 +42,7 @@ You need:
 - matcha-reader, CrossPoint or another CrossPoint fork with Dessen 0.2 plugins, and plugins turned on (**Settings → Plugins →
   Use Plugins** in matcha-reader, **Settings → Connectivity → Plugins** in CrossPoint).
 - A board with PSRAM: the plugin uses 2.5 MB of app memory.
-- About 170 MB free on the SD card, almost all of it fonts.
+- About 70 MB free on the SD card, almost all of it fonts.
 - Only for Anki or Migaku decks: [matcha-anki-server](https://github.com/eszter007/matcha-anki-server)
   running on your network, connected to Anki (and to Migaku if you use it).
 
@@ -50,6 +50,10 @@ Copy [`dist/flashcards`](../../../dist/flashcards) to `/plugins/flashcards` on t
 restart the device. Flashcards shows up under **Home → Plugins** (**Settings → Plugins** in
 matcha-reader's Cover Grid theme), and as a tab where Home has a tab bar (the Matcha launcher, or
 matcha-reader's built-in Home in the Cover Grid theme).
+
+Version 0.1 kept its fonts and texts in about 2,900 small files. When you update from it, delete the
+folders `fonts`, `hyph` and `i18n` in `/plugins/flashcards` first, then copy the new folder over the
+old one. Your decks, progress and settings are not in these three folders.
 
 Without the [Insights](../../insights/docs/GUIDE.md) app, the Insights tab opens matcha-reader's own
 Insights. Versions of matcha-reader that cannot do that show no tab bar in Flashcards until the Insights
@@ -343,7 +347,7 @@ labels on the right, Again on the right of the rating boxes.
 Where Anki has the same term, the plugin uses Anki's own translation: the ratings (Again, Hard,
 Good, Easy), Desired Retention, New cards/day, Maximum interval and the short time units under
 the rating boxes. The rest of the plugin's words were machine-made and are not yet checked by
-native speakers; corrections to `i18n/<language>.json` are welcome.
+native speakers; corrections to `plugins/flashcards/i18n/<language>.json` in this repo are welcome.
 
 ## Files on the SD card
 
@@ -353,10 +357,10 @@ In `/plugins/flashcards/`:
 |---|---|
 | `config.json` | The settings: `server`, `key`, `anki`, `migaku`, `minedTo`, `ankiServer`, `ankiKey`, `migakuServer`, `migakuKey`, `retention`, `newPerDay`, `maxInterval`, `vacation` |
 | `decks.json` | The decks the list shows |
-| `<deck>.json`, `.ids`, `.sx`, `.s0`…, `.state`, `.log`, `.steps`, `.leeches`, `.due` | Per deck: its preset, cards, card sides and their index, progress, unsent reviews, learning steps, new leeches, today's counts |
+| `<deck>.json`, `.ids`, `.sx`, `.s0`…, `.state`, `.log`, `.steps`, `.leeches`, `.due`, `.pics` | Per deck: its preset, cards, card sides and their index, progress, unsent reviews, learning steps, new leeches, today's counts, pictures still to fetch after a sync that broke off |
 | `crash_report.txt` | Why the app closed, if it ever crashed |
 | `css-*.css`, `img-*.bit` | Note type styles and pictures |
-| `fonts/`, `hyph/`, `i18n/` | Fonts, hyphenation patterns, translations |
+| `fonts/`, `hyphenation.bin`, `translations.bin` | Fonts, hyphenation patterns, translations |
 
 `config.json` can also be written by hand; the settings screen writes the same keys.
 

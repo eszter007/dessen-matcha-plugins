@@ -1,0 +1,13 @@
+# RV32IM without compressed instructions: what every Dessen VM runs. Linked by the Dessen SDK's
+# script (dessen.ld).
+[build]
+target = "riscv32im-unknown-none-elf"
+
+[target.riscv32im-unknown-none-elf]
+rustflags = [
+    "-C", "link-arg=-Tdessen.ld",
+    # 2.5 MB, for PSRAM boards. Asked for in full: what the code and the heap leave is the stack.
+    "-C", "link-arg=--defsym=APP_MEM=2621440",
+    # crash_report.txt says what went wrong and where.
+    "--cfg", "dessen_panic_message",
+]

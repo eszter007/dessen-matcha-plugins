@@ -1,0 +1,5 @@
+# llvm-tools has the llvm-objcopy that `dsn` cuts the app image out with.
+[toolchain]
+channel = "1.100.1"
+components = ["llvm-tools"]
+targets = ["riscv32im-unknown-none-elf"]
