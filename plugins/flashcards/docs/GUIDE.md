@@ -51,13 +51,17 @@ restart the device. Flashcards shows up under **Home â†’ Plugins** (**Settings â
 matcha-reader's Cover Grid theme), and as a tab where Home has a tab bar (the Matcha launcher, or
 matcha-reader's built-in Home in the Cover Grid theme).
 
-**To update,** open the new `flashcards` folder on your computer, copy everything inside it into
-`/plugins/flashcards/` on the card, and replace the files that are already there. Do not drag the whole
-folder over the old one: on a Mac, **Replace** deletes the old folder first, with your decks, progress
-and settings.
+**To update from 0.1:**
 
-Version 0.1 kept its fonts and texts in about 2,900 small files. When you update from it, delete the
-folders `fonts`, `hyph` and `i18n` in `/plugins/flashcards` first. Nothing of yours is in these three.
+1. In `/plugins/flashcards/` on the card, delete only the folders `fonts`, `hyph` and `i18n`. Keep
+   everything else: it is your settings, decks, pictures and progress.
+2. Open the new `flashcards` folder on your computer and copy what is inside into
+   `/plugins/flashcards/` on the card:
+   - Replace: `app.bin`, `manifest.json`, `device.json`, `README.md`
+   - New: the folder `fonts`, `translations.bin`, `hyphenation.bin`
+3. Restart the device.
+
+Do not replace the whole `flashcards` folder, or your decks and progress are gone.
 
 Without the [Insights](../../insights/docs/GUIDE.md) app, the Insights tab opens matcha-reader's own
 Insights. Versions of matcha-reader that cannot do that show no tab bar in Flashcards until the Insights
