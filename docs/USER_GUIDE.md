@@ -37,8 +37,9 @@ Dessen 0.2 plugins or newer.
 4. Open an app from **Home → Plugins**. In matcha-reader's Cover Grid theme, the default on touch devices, the list is
    under **Settings → Plugins** instead.
 
-To update an app, copy the new folder over the old one. Your settings, decks and statistics are in other files in the
-same folder, so do not delete the folder first.
+To update an app, open its new folder on your computer, copy everything inside it into the app's folder on the
+card, and replace the files that are already there. Do not drag the whole folder over the old one: on a Mac,
+**Replace** deletes the old folder first, and your settings, decks and statistics are in it.
 
 ## Moving around
 
