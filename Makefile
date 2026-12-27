@@ -7,19 +7,19 @@ comma = ,
 PLUGINS = $(notdir $(wildcard plugins/*))
 # App memory per plugin, when it needs more than the SDK's 64 KB (PSRAM boards allow up to 4 MB;
 # Flashcards has its own in .cargo/config.toml).
-# Ticket: not above 1 MB, the most `dsn test` gives an app.
-APP_MEM_ticket = 1048576
 APP_MEM_home = 262144
+# Ticket fits the X3 and X4 (64 KB for code, data and stack): shared register saving makes its code smaller.
+APP_FLAGS_ticket = -msave-restore
 CARGO ?= cargo
 
 all: $(PLUGINS:%=dist/%/app.bin)
 
 dist/%/app.bin: plugins/%/*.c plugins/%/*.h plugins/%/*.json plugins/%/README.md $(SDK)/crt0.S $(SDK)/rt.c $(SDK)/app.ld
 	@mkdir -p build dist/$*
-	$(RISCV)gcc $(APPFLAGS) $(if $(APP_MEM_$*),-Wl$(comma)--defsym=APP_MEM=$(APP_MEM_$*)) $(SDK)/crt0.S $(SDK)/rt.c plugins/$*/$*.c -o build/$*.elf
+	$(RISCV)gcc $(APPFLAGS) $(if $(APP_MEM_$*),-Wl$(comma)--defsym=APP_MEM=$(APP_MEM_$*)) $(SDK)/crt0.S $(SDK)/rt.c plugins/$*/$*.c $(if $(APP_FLAGS_$*),$(APP_FLAGS_$*) -lgcc) -o build/$*.elf
 	$(RISCV)objcopy -O binary build/$*.elf $@
 	cp plugins/$*/*.json plugins/$*/README.md dist/$*/
-	for d in fonts stamps hyph i18n; do if [ -d plugins/$*/$$d ]; then rm -rf dist/$*/$$d && cp -R plugins/$*/$$d dist/$*/; fi; done
+	if [ $* = ticket ]; then python3 tools/pack_ticket.py plugins/ticket dist/ticket; cp plugins/ticket/fonts/LICENSE.txt dist/ticket/; fi
 
 # A Rust plugin (plugins/<name>/Cargo.toml): a Dessen CLI app (`dsn build` in its folder makes the
 # same app.bin), whose data files are packed into a few big ones for the card.

@@ -36,8 +36,8 @@ with support for Dessen 0.2 plugins, and plugins turned on
 Connectivity → Plugins** in CrossPoint. Other forks can have the switch in another place.
 
 The apps in `dist/` and the firmware must come from a matching Dessen version:
-these are built for 0.2.0 (`dessen` submodule at 015fbc0). Matcha, Ticket and
-Flashcards need a board with PSRAM. Insights runs on every board.
+these are built for 0.2.0 (`dessen` submodule at 015fbc0). Matcha and
+Flashcards need a board with PSRAM. Insights and Ticket run on every board.
 
 ## Install
 
@@ -85,6 +85,9 @@ python3 tools/matcha_fonts.py ../matcha-reader plugins/ticket/fonts \
 # matcha's stamps, pre-turned (the costliest part of a ticket to do on the device):
 python3 tools/make_stamps.py ../matcha-reader plugins/ticket
 ```
+
+`make` packs them with `tools/pack_ticket.py` into `fonts.bin` and `stamps.bin`. Ticket reads them in
+small parts and draws in bands, so it fits the 64 KB of the X3 and X4.
 
 The Flashcards plugin's data is generated the same way (sources: a matcha-reader checkout and
 the Noto CJK fonts from [notofonts/noto-cjk](https://github.com/notofonts/noto-cjk)):

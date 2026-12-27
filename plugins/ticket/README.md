@@ -12,8 +12,10 @@ choose the ticket style in its settings: flight ticket (default) or torn ticket.
 
 In matcha-reader the numbers come from the reading history it keeps itself. In
 CrossPoint they come from the Insights plugin, so install that too. Text is drawn
-with matcha's own UI fonts (in fonts/), so it turns with the ticket as in
+with matcha's own UI fonts (in `fonts.bin`), so it turns with the ticket as in
 matcha. Lookups and saved sentences are not on the ticket.
 
 Works with matcha-reader, CrossPoint and other CrossPoint forks with
-Dessen 0.2 plugin support, on a board with PSRAM.
+Dessen 0.2 plugin support, on every board. On a board without PSRAM (X3, X4) a
+book has its cover on the ticket if the firmware has already made one, for
+example for the Home screen.

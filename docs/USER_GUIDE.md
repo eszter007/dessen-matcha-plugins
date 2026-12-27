@@ -17,9 +17,9 @@ used together.
 | [Matcha](#matcha) | Replaces the Home screen: your current book, six more covers and a tab bar | Boards with PSRAM |
 | [Insights](#insights) | Shows how much and how often you read | Every board |
 | [Flashcards](#flashcards) | Reviews Anki decks, Migaku decks or a word list; each works on its own | Boards with PSRAM |
-| [Ticket](#ticket) | Shows a ticket when you finish a book | Boards with PSRAM |
+| [Ticket](#ticket) | Shows a ticket when you finish a book | Every board |
 
-The X3 and X4 have no PSRAM: only Insights runs there. The other apps appear in the plugin list, but do not open.
+The X3 and X4 have no PSRAM: only Insights and Ticket run there. The other apps appear in the plugin list, but do not open.
 
 ## Install
 
@@ -163,6 +163,7 @@ numbers come from its own reading history. In CrossPoint they come from Insights
 - There are two styles, the flight ticket (default) and the torn ticket. To change the style, open Ticket from
   the plugin list, choose the settings button beside **Go to Home**, then **Ticket style**. The choice is kept.
 - Open Ticket from the plugin list to see the ticket of the last book you finished.
+- On the X3 and X4 the cover is there if the firmware has already made one, for example for the Home screen.
 
 [More about Ticket](../plugins/ticket/docs/GUIDE.md)
 

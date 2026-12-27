@@ -8,7 +8,8 @@
 // history. Elsewhere they come from the Insights plugin's stats.db plus the sessions still queued for it.
 //
 // Like matcha, each half, the stub and the stamp are composed first -- with matcha's own fonts,
-// extracted into fonts/ -- then turned as a whole and drawn as bitmaps.
+// packed into fonts.bin -- then turned and drawn as bitmaps. All of it goes a band of rows at a
+// time, so the app fits the 64 KB a board without PSRAM gives it.
 #include "dessen.h"
 #include "assets.h"
 
@@ -22,15 +23,34 @@
 #define BORDER 3
 #define BUTTON_H 80
 #define MIN_TOP_W 280
-#define COVER_HEIGHT 300
 #define TEAR_GAP 16
 
-static int W, H, hasTouch;
+static int W, H, hasTouch, hasCovers;
 static char dir[128];
 static int dirLen;
-static char buf[32000];  // queues, stats.db, book.bin, listings, the stamp: one at a time
-static unsigned char cover[40000];  // {u16 w, u16 h} + 1-bit rows from dsn_book_cover
-static unsigned char nextThumb[2400];
+// The finished books in the order they were finished.
+#define MAX_FINISHED 600
+typedef struct { unsigned path; char lang[4]; } Finished;
+#define POOL_WORDS 2000
+#define COVER_BYTES 9000
+#define GLYPH_BYTES 3600
+// First the reading data is gathered, then the ticket is drawn: the two share their memory.
+static union {
+  struct {
+    Finished done[MAX_FINISHED];
+    char buf[15800];  // listings, book.bin and the files read through a Stream: one at a time
+  } load;
+  struct {
+    unsigned pool[POOL_WORDS];         // canvases
+    unsigned char cover[COVER_BYTES];  // {u16 w, u16 h} + 1-bit rows from dsn_book_cover
+    unsigned char glyphs[GLYPH_BYTES];
+  } draw;
+} mem;
+#define buf mem.load.buf
+#define done mem.load.done
+#define pool mem.draw.pool
+#define cover mem.draw.cover
+static unsigned char nextThumb[1600];
 
 // ---------------------------------------------------------------- helpers
 static int slen(const char *s) { int n = 0; while (s[n]) n++; return n; }
@@ -75,6 +95,45 @@ static int jstr(const char *line, const char *key, char *out, int cap) {
     return 1;
   }
   return 0;
+}
+
+// ---------------------------------------------------------------- files
+#define STREAM_BYTES 4096
+typedef struct { char path[64]; unsigned at; int n, pos, bad; } Stream;  // read through buf, one at a time
+
+static void openStream(Stream *f, const char *sysDir, const char *name) {
+  sput(sput(f->path, sysDir), name);
+  f->at = 0; f->n = f->pos = f->bad = 0;
+}
+static int next8(Stream *f) {
+  if (f->pos == f->n) {
+    f->at += (unsigned)f->n;
+    f->pos = f->n = 0;
+    const int n = f->bad ? 0 : dsn_fs_read_at(f->path, slen(f->path), f->at, buf, STREAM_BYTES);
+    if (n <= 0) { f->bad = 1; return 0; }
+    f->n = n;
+  }
+  return (unsigned char)buf[f->pos++];
+}
+// The next line, without its end; 0 after the last. What is over cap is dropped.
+static int nextLine(Stream *f, char *out, int cap) {
+  int i = 0, c = 0, any = 0;
+  while ((c = next8(f)), !f->bad) {
+    any = 1;
+    if (c == '\n') break;
+    if (i < cap - 1) out[i++] = (char)c;
+  }
+  out[i] = 0;
+  return any;
+}
+static char *const line = buf + STREAM_BYTES;  // for nextLine: the longest are a path, a title and a book's days
+#define LINE_MAX 2048
+// The path of a file in the app's folder; its length.
+static int inDir(char *out, const char *name) {
+  char *q = out;
+  for (int i = 0; i < dirLen; i++) *q++ = dir[i];
+  if (q == out || q[-1] != '/') *q++ = '/';
+  return (int)(sput(q, name) - out);
 }
 
 // ---------------------------------------------------------------- dates
@@ -139,16 +198,17 @@ static int hasCI(const char *s, const char *sub) {  // case-insensitive substrin
   return 0;
 }
 // 読了 for Japanese and every non-Chinese book, 读完 / 讀完 for Chinese, 睇完 for Cantonese.
-static const char *stampFor(const char *tag) {
+enum { STAMP_JA, STAMP_HANS, STAMP_HANT, STAMP_YUE };  // the order in stamps.bin
+static int stampFor(const char *tag) {
   char code[8];
   normLang(tag, slen(tag), code);
-  if (seq(code, "yue")) return "yue";
+  if (seq(code, "yue")) return STAMP_YUE;
   if (seq(code, "zh"))
     return hasCI(tag, "hant") || hasCI(tag, "-tw") || hasCI(tag, "-hk") || hasCI(tag, "-mo") || hasCI(tag, "_tw") ||
                    hasCI(tag, "_hk")
-               ? "zh-hant"
-               : "zh-hans";
-  return "ja";
+               ? STAMP_HANT
+               : STAMP_HANS;
+  return STAMP_JA;
 }
 
 // ---------------------------------------------------------------- the book
@@ -191,10 +251,10 @@ static void stripExt(const char *name, char *out, int cap) {
 }
 // The book's folder in the reader's cache: epub_<hash of its path>, on matcha followed by _<size>_<date>.
 // The newest listed one counts: a replaced file leaves its old folder behind.
-static char *cacheDir(char *out) {
+static char *cacheDir(char *out, const char *book) {
   static const char ROOT[] = "/.crosspoint";
   char name[24];
-  const int len = (int)(utoa(murmur2(bookPath, (unsigned)slen(bookPath)), sput(name, "epub_")) - name);
+  const int len = (int)(utoa(murmur2(book, (unsigned)slen(book)), sput(name, "epub_")) - name);
   const int n = dsn_fs_list(ROOT, slen(ROOT), buf, sizeof buf - 1);
   char *const at = sput(sput(out, ROOT), "/"), *end = sput(at, name);
   buf[n > 0 ? n : 0] = 0;
@@ -223,7 +283,7 @@ static char *cacheDir(char *out) {
 // then u32-length strings title, author, language.
 static void lookupBook(void) {
   char p[96];
-  sput(cacheDir(p), "/book.bin");
+  sput(cacheDir(p, bookPath), "/book.bin");
   int n = dsn_fs_read_at(p, slen(p), 0, buf, 4096);  // the texts are at its start
   unsigned off = 9;
   for (int field = 0; n >= 9 && field < 3; field++) {
@@ -273,19 +333,19 @@ static void readField(const char **s, char *out, int cap, char stop) {
 static char lastFinished[PATH_MAX_LEN];
 static void loadInsights(int wantLast) {
   char p[64];
-  int n = 0;
+  Stream f;
   statsDir = -1;
   for (int i = 0; i < N_STATS_DIRS && statsDir < 0; i++) {  // the first Insights folder with a db or a queue
     statsDir = i;
-    n = dsn_fs_read(p, statsPath(p, "stats.db"), buf, sizeof buf - 1);
-    if (n <= 0 && dsn_fs_read(p, statsPath(p, "app-events.jsonl"), buf, 0) == DSN_ERR_IO) statsDir = -1;
+    if (dsn_fs_read_at(p, statsPath(p, "stats.db"), 0, buf, 1) <= 0 &&
+        dsn_fs_read(p, statsPath(p, "app-events.jsonl"), buf, 0) == DSN_ERR_IO) statsDir = -1;
   }
-  if (n < 0) n = 0;
-  buf[n] = 0;
   unsigned lastDay = 0;
   int finishedHere = 0;
-  for (const char *s = buf; *s;) {
-    char k = *s++;
+  if (statsDir >= 0) openStream(&f, STATS_DIRS[statsDir], "stats.db");
+  while (statsDir >= 0 && nextLine(&f, line, LINE_MAX)) {
+    const char *s = line;
+    const char k = *s ? *s++ : 0;
     if (k == 'L' && nDbLangs < 16) {
       if (*s == ' ') s++;
       readField(&s, dbLangs[nDbLangs++], 8, '\n');
@@ -306,30 +366,24 @@ static void loadInsights(int wantLast) {
       } else if (*s == ' ') s++;
       char path[PATH_MAX_LEN];
       readField(&s, path, PATH_MAX_LEN, '\n');
-      const int done = finish || endbp >= 10000;
-      if (done) {
+      const int isDone = finish || endbp >= 10000;
+      if (isDone) {
         booksFinished++;
         if (lang < (unsigned)nDbLangs && langCode[0] && seq(dbLangs[lang], langCode)) langFinished++;
         if (wantLast && finish >= lastDay) { lastDay = finish; scpy(lastFinished, path, PATH_MAX_LEN); }
       }
       if (!wantLast && seq(path, bookPath)) {
-        finishedHere = done;
+        finishedHere = isDone;
         bookSecs = secs; bookFirst = first; bookFinish = finish; bookDays = nd; bookSessions = sessions;
         for (int i = 0; i < ndl; i++) if (nSeen < 64) seenDays[nSeen++] = days[i];
       }
     }
-    while (*s && *s != '\n') s++;
-    if (*s) s++;
   }
   if (wantLast || statsDir < 0) return;
   // Sessions Insights has not folded in yet: the one that just ended is still in its queue.
-  n = dsn_fs_read(p, statsPath(p, "app-events.jsonl"), buf, sizeof buf - 1);
-  if (n <= 0) return;
-  buf[n] = 0;
-  for (char *line = buf; *line;) {
-    char *e = line;
-    while (*e && *e != '\n') e++;
-    char save = *e; *e = 0;
+  if (dsn_fs_read_at(p, statsPath(p, "app-events.jsonl"), 0, buf, 1) <= 0) return;
+  openStream(&f, STATS_DIRS[statsDir], "app-events.jsonl");
+  while (nextLine(&f, line, LINE_MAX)) {
     char v[PATH_MAX_LEN];
     if (jstr(line, "e", v, sizeof v) && seq(v, "reader.session") && jstr(line, "book", v, sizeof v) && seq(v, bookPath)) {
       const char *q;
@@ -346,8 +400,6 @@ static void loadInsights(int wantLast) {
         if (endbp >= 10000 && !bookFinish) bookFinish = (unsigned)((int)(start + dur) + tzOffset) / 86400u;
       }
     }
-    *e = save;
-    line = *e ? e + 1 : e;
   }
   if (!finishedHere) { booksFinished++; if (langCode[0]) langFinished++; }
 }
@@ -355,22 +407,6 @@ static void loadInsights(int wantLast) {
 // ---------------------------------------------------------------- stats (matcha's own)
 // The layouts are those of matcha-reader's BookStats.cpp and ReadingStatsStore.cpp. The firmware records the
 // last minutes and the finish before it opens this app.
-typedef struct { char path[64]; unsigned at; int n, pos, bad; } Stream;  // read through buf, one at a time
-
-static void openStream(Stream *f, const char *sysDir, const char *name) {
-  sput(sput(f->path, sysDir), name);
-  f->at = 0; f->n = f->pos = f->bad = 0;
-}
-static int next8(Stream *f) {
-  if (f->pos == f->n) {
-    f->at += (unsigned)f->n;
-    f->pos = f->n = 0;
-    const int n = f->bad ? 0 : dsn_fs_read_at(f->path, slen(f->path), f->at, buf, 4096);
-    if (n <= 0) { f->bad = 1; return 0; }
-    f->n = n;
-  }
-  return (unsigned char)buf[f->pos++];
-}
 static unsigned next16(Stream *f) { const unsigned lo = (unsigned)next8(f); return lo | (unsigned)next8(f) << 8; }
 static unsigned next32(Stream *f) { const unsigned lo = next16(f); return lo | next16(f) << 16; }
 static void skip(Stream *f, unsigned n) {
@@ -391,23 +427,23 @@ static unsigned nextDay(Stream *f) {  // 0 for a day recorded before the clock w
 }
 
 static int onMatcha(void) {  // CrossPoint does not save this key
-  const char *p = "/.crosspoint/settings.json", *key = "\"textProfiles\"";
-  const int n = dsn_fs_read(p, slen(p), buf, sizeof buf - 1);
-  for (int i = 0; i < n; i++) {
-    int k = 0;
-    while (key[k] && i + k < n && buf[i + k] == key[k]) k++;
-    if (!key[k]) return 1;
+  static const char KEY[] = "\"textProfiles\"";
+  Stream f;
+  openStream(&f, "/.crosspoint/", "settings.json");
+  int k = 0;
+  while (k < (int)sizeof KEY - 1) {
+    const char c = (char)next8(&f);
+    if (f.bad) return 0;
+    k = c == KEY[k] ? k + 1 : c == KEY[0];
   }
-  return 0;
+  return 1;
 }
 
 #define FNV_BASIS 2166136261u
 static unsigned fnv1a(unsigned h, unsigned char c) { return (h ^ c) * 16777619u; }
 
-// The finished books in the order they were finished.
-#define MAX_FINISHED 600
 #define STORED_PATH 501
-static struct { unsigned path; char lang[4]; } done[MAX_FINISHED];
+static char *const storedPath = buf + STREAM_BYTES, *const storedFinish = buf + STREAM_BYTES + STORED_PATH;
 static int nDone;
 static unsigned doneTotal;
 
@@ -452,8 +488,7 @@ static void addDone(const char *path) {
 
 // The finished list: reading_stats.bin, then what reading_stats.log adds to it.
 static void loadFinished(const char *sysDir) {
-  static char path[STORED_PATH], finished[STORED_PATH];
-  char lang[16];
+  char *const path = storedPath, *const finished = storedFinish, lang[16];
   unsigned foldedBytes = 0, foldedHash = 0;
   Stream f;
   nDone = 0; doneTotal = 0; lastFinished[0] = 0;
@@ -464,12 +499,12 @@ static void loadFinished(const char *sysDir) {
     const unsigned days = next16(&f), total = next16(&f);
     skip(&f, days * 6);
     const unsigned paths = next16(&f);
-    for (unsigned i = 0; i < paths && !f.bad; i++) if (nextText(&f, next16(&f), path, sizeof path)) addDone(path);
+    for (unsigned i = 0; i < paths && !f.bad; i++) if (nextText(&f, next16(&f), path, STORED_PATH)) addDone(path);
     if (doneTotal < total) doneTotal = total;
     if (version >= 3) {
       const unsigned books = next16(&f);
       for (unsigned i = 0; i < books && !f.bad; i++) {
-        nextText(&f, next16(&f), path, sizeof path);
+        nextText(&f, next16(&f), path, STORED_PATH);
         nextText(&f, (unsigned)next8(&f), lang, sizeof lang);
         skip(&f, 8);
         const int at = f.bad ? -1 : doneAt(pathId(path));
@@ -496,8 +531,8 @@ static void loadFinished(const char *sysDir) {
     skip(&f, 4);
     const unsigned minutes = next16(&f);
     nextText(&f, next16(&f), lang, sizeof lang);
-    nextText(&f, next16(&f), path, sizeof path);
-    nextText(&f, next16(&f), finished, sizeof finished);
+    nextText(&f, next16(&f), path, STORED_PATH);
+    nextText(&f, next16(&f), finished, STORED_PATH);
     if (f.bad) break;
     if (finished[0] == 1) {  // marked as unread
       const int gone = dropDone(pathId(finished + 1)) + dropDone(remoteId(finished + 1));
@@ -514,7 +549,7 @@ static void loadFinished(const char *sysDir) {
 
 // One book's days up to its finish, as on matcha's own ticket.
 static void loadHistory(const char *sysDir) {
-  static char path[STORED_PATH];
+  char *const path = storedPath;
   char name[32], *p = sput(name, "bookstats/");
   unsigned len = (unsigned)slen(bookPath);
   static const char EXT[] = ".matcha";  // a packed volume shares its folder's history
@@ -536,7 +571,7 @@ static void loadHistory(const char *sysDir) {
     if (version < 2 || version > 3) return;
     const unsigned sessions = next32(&f), days = next32(&f), pathLen = next16(&f);
     if (version >= 3) skip(&f, 8);
-    nextText(&f, pathLen, path, sizeof path);
+    nextText(&f, pathLen, path, STORED_PATH);
     if (f.bad) return;
     for (unsigned i = 0; i < len; i++) if (path[i] != bookPath[i]) return;  // another book with this hash
     if (!pass) {
@@ -633,47 +668,130 @@ static void findNext(void) {
   if (nextName[0]) { scpy(nextPath, folder, PATH_MAX_LEN); scpy(nextPath + fl, nextName, PATH_MAX_LEN - fl); }
 }
 
+// ---------------------------------------------------------------- covers
+// Without PSRAM the firmware makes no cover for an app. The thumbnails it keeps for its own screens
+// are 1-bit BMPs, thumb_<height>.bmp in the book's cache folder: the best of those stands in.
+#define COVER_H 300
+typedef struct { char path[112]; } Thumb;
+static Thumb bookThumb, nextThumbFile;
+static void findThumb(const char *book, int want, Thumb *t) {  // while the reading data's memory is free
+  if (hasCovers || !book[0]) return;
+  char d[96], file[24];
+  cacheDir(d, book);
+  const int n = dsn_fs_list(d, slen(d), buf, sizeof buf - 1);
+  buf[n > 0 ? n : 0] = 0;
+  int best = 0;
+  for (const char *e = buf; *e;) {
+    int k = 0;
+    while (k < 6 && e[k] == "thumb_"[k]) k++;
+    const char *c = e + k;
+    const int h = k == 6 ? (int)parseu(&c) : 0;
+    if (h > 0 && *c == '.' && (best < want ? h > best : h >= want && h < best)) best = h;
+    while (*e && *e != '\n') e++;
+    if (*e) e++;
+  }
+  if (!best) return;
+  sput(utoa((unsigned)best, sput(file, "/thumb_")), ".bmp");
+  sput(sput(t->path, d), file);
+}
+static unsigned le32(const unsigned char *b) { return b[0] | b[1] << 8 | b[2] << 16 | (unsigned)b[3] << 24; }
+// The thumbnail as dsn_book_cover gives a cover, at most `want` high: smaller by counting the ink
+// under each pixel, dithered again.
+static int thumbCover(const Thumb *t, int want, unsigned char *out, int cap) {
+  static const unsigned char BAYER[4][4] = {{0, 8, 2, 10}, {12, 4, 14, 6}, {3, 11, 1, 9}, {15, 7, 13, 5}};
+  unsigned char *b = (unsigned char *)pool;  // no canvas is in use yet
+  const int pl = slen(t->path);
+  if (!pl || dsn_fs_read_at(t->path, pl, 0, b, 62) != 62 || b[0] != 'B' || b[1] != 'M' || (le32(b + 28) & 0xffff) != 1 ||
+      le32(b + 30)) return 0;
+  const int w = (int)le32(b + 18), rawH = (int)le32(b + 22), h = iabs(rawH), stride = (w + 31) / 32 * 4;
+  const unsigned at = le32(b + 10);
+  const int whiteSet = b[58] > 127;  // the second colour is white: a clear bit is ink
+  if (w < 8 || h < 8 || w > 1000 || h > 1000) return 0;
+  const int oh = imin(want, h), ow = imax(w * oh / h, 1), os = (ow + 7) / 8, need = 4 + os * oh;
+  if (need > cap || ow > 400) return DSN_ERR_TOO_BIG;
+  unsigned short *ink = (unsigned short *)(b + 1000), *all = ink + 400;  // per column of the row in the making
+  unsigned char *o = out + 4;
+  out[0] = (unsigned char)ow; out[1] = (unsigned char)(ow >> 8); out[2] = (unsigned char)oh; out[3] = (unsigned char)(oh >> 8);
+  const int perRead = (int)(sizeof pool - 2600) / stride;
+  unsigned char *in = b + 2600;
+  int first = 0, held = 0;  // file rows in memory
+  for (int y = 0; y < oh; y++, o += os) {
+    for (int x = 0; x < ow; x++) ink[x] = all[x] = 0;
+    for (int x = 0; x < os; x++) o[x] = 0;
+    for (int sy = y * h / oh; sy < imax((y + 1) * h / oh, y * h / oh + 1); sy++) {
+      const int fileRow = rawH < 0 ? sy : h - 1 - sy;
+      if (fileRow < first || fileRow >= first + held) {
+        first = rawH < 0 ? fileRow : imax(fileRow - perRead + 1, 0);
+        held = imin(perRead, h - first);
+        if (dsn_fs_read_at(t->path, pl, at + (unsigned)(first * stride), in, held * stride) != held * stride) return 0;
+      }
+      const unsigned char *src = in + (fileRow - first) * stride;
+      for (int x = 0, ox = 0, acc = 0; x < w; x++) {
+        ink[ox] += (unsigned short)((src[x >> 3] >> (7 - (x & 7)) & 1) != whiteSet);
+        all[ox]++;
+        acc += ow;
+        if (acc >= w) { acc -= w; if (ox < ow - 1) ox++; }
+      }
+    }
+    for (int x = 0; x < ow; x++)
+      if (ink[x] * 16 > all[x] * BAYER[y & 3][x & 3] + all[x] / 2) o[x >> 3] |= (unsigned char)(0x80 >> (x & 7));
+  }
+  return need;
+}
+static int bookCover(const char *book, const Thumb *t, int want, unsigned char *out, int cap) {
+  return hasCovers ? dsn_book_cover(book, slen(book), want, out, cap) : thumbCover(t, want, out, cap);
+}
+
 // ---------------------------------------------------------------- canvases
 // 1-bit images in app memory, set bit = ink, 32 pixels to a word (pixel x is bit 31 - x % 32).
 // The device runs apps in an interpreter at a few million instructions a second, so everything
 // here works on whole words, never pixel by pixel over a whole piece.
-typedef struct { unsigned *b; int w, h, stride; } Canvas;  // stride in words
-static unsigned pool[65536];  // canvases, freed after each piece; the widest cover on a 1448 px screen needs about 50000
-static int poolUsed;           // in words
+// A canvas can hold only a band of its rows, y0 to y0 + rows: what is drawn elsewhere drops out.
+typedef struct { unsigned *b; int w, h, stride, y0, rows; } Canvas;  // stride in words
+static int poolUsed;  // in words
 static void wclear(unsigned *p, int n) { while (n-- > 0) *p++ = 0; }
-static int canvasNew(Canvas *c, int w, int h) {
-  c->w = w; c->h = h; c->stride = (w + 31) / 32;
-  const int n = c->stride * h;
-  if (poolUsed + n > (int)(sizeof pool / 4)) { c->b = 0; return 0; }
+static int poolLeft(void) { return POOL_WORDS - poolUsed; }
+static int canvasBand(Canvas *c, int w, int h, int y0, int rows) {
+  c->w = w; c->h = h; c->stride = (w + 31) / 32; c->y0 = y0; c->rows = rows;
+  const int n = c->stride * rows;
+  if (n > poolLeft()) { c->b = 0; return 0; }
   c->b = pool + poolUsed;
   poolUsed += n;
   wclear(c->b, n);
   return 1;
 }
-static unsigned *row(const Canvas *c, int y) { return c->b + y * c->stride; }
-static void cvSet(Canvas *c, int x, int y) {
-  if (x >= 0 && y >= 0 && x < c->w && y < c->h) c->b[y * c->stride + (x >> 5)] |= 0x80000000u >> (x & 31);
+// How many of `most` rows a band from row y of a picture takes: up to a multiple of BAND_STEP where
+// that leaves enough. Where the firmware enlarges what an app draws (by 1.2 or 1.5), such bands
+// come out as the whole picture would.
+#define BAND_STEP 20
+static int bandRows(int y, int most) {
+  const int end = (y + most) / BAND_STEP * BAND_STEP;
+  return end - y > most / 4 ? end - y : most;
 }
-static void cvClr(Canvas *c, int x, int y) {
-  if (x >= 0 && y >= 0 && x < c->w && y < c->h) c->b[y * c->stride + (x >> 5)] &= ~(0x80000000u >> (x & 31));
+static int canvasNew(Canvas *c, int w, int h) { return canvasBand(c, w, h, 0, h); }
+static unsigned *row(const Canvas *c, int y) { return c->b + (y - c->y0) * c->stride; }
+static int hasRow(const Canvas *c, int y) { return y >= c->y0 && y < c->y0 + c->rows && y < c->h; }
+static int hasLine(const Canvas *c, int y) { return y + 64 > c->y0 && y - 16 < c->y0 + c->rows; }  // of text, its top at y
+static void cvSet(Canvas *c, int x, int y) {
+  if (x >= 0 && x < c->w && hasRow(c, y)) row(c, y)[x >> 5] |= 0x80000000u >> (x & 31);
 }
 static void cvLine(Canvas *c, int x0, int y0, int x1, int y1) {  // straight lines only
   for (int y = imin(y0, y1); y <= imax(y0, y1); y++)
     for (int x = imin(x0, x1); x <= imax(x0, x1); x++) cvSet(c, x, y);
 }
 // Draws a canvas's ink in `color`, cropped to the screen (the firmware refuses a bitmap that
-// leaves it). dsn_bitmap takes bytes, MSB first, and its mask draws clear bits, so each row is
-// written out byte by byte, inverted.
-static unsigned char *scratchMask;
-static int scratchCap;
+// leaves it). (x, y) is where the whole canvas starts, also when it holds a band. dsn_bitmap takes
+// bytes, MSB first, and its mask draws clear bits, so each row is written out byte by byte,
+// inverted, over the canvas itself: a row never gets longer.
 static void blit(const Canvas *c, int x, int y, int color) {
-  const int x0 = imax(x, 0), y0 = imax(y, 0), x1 = imin(x + c->w, W), y1 = imin(y + c->h, H);
-  const int w = x1 - x0, h = y1 - y0, bs = (w + 7) / 8, n = bs * h;
-  if (w <= 0 || h <= 0 || n > scratchCap) return;
-  unsigned char *o = scratchMask;
+  y += c->y0;
+  const int x0 = imax(x, 0), y0 = imax(y, 0), x1 = imin(x + c->w, W), y1 = imin(y + c->rows, H);
+  const int w = x1 - x0, h = y1 - y0, bs = (w + 7) / 8;
+  if (w <= 0 || h <= 0) return;
+  unsigned char *o = (unsigned char *)c->b;
   const int off = (x0 - x) & 31, k0 = (x0 - x) >> 5;
   for (int r = y0 - y; r < y1 - y; r++) {
-    const unsigned *s = row(c, r) + k0;
+    const unsigned *s = c->b + r * c->stride + k0;
     const int left = c->stride - k0;
     for (int i = 0, wi = 0; i < bs; wi++) {  // a word at a time, out as up to 4 bytes
       unsigned v = s[wi] << off;
@@ -686,7 +804,7 @@ static void blit(const Canvas *c, int x, int y, int color) {
     }
     o += bs;
   }
-  dsn_bitmap(x0, y0, w, h, scratchMask, n, w, h, DSN_BITMAP_MASK, DSN_BITMAP_CENTER, color, 0);
+  dsn_bitmap(x0, y0, w, h, c->b, bs * h, w, h, DSN_BITMAP_MASK, DSN_BITMAP_STRETCH, color, 0);
 }
 
 // d |= s moved k pixels to the right (left when k < 0); bits moved past either end drop out.
@@ -711,64 +829,94 @@ static void andShifted(unsigned *d, const unsigned *s, int n, int k) {
 }
 
 // ---------------------------------------------------------------- matcha's fonts
-// fonts/<face>/<block>.bin, extracted from matcha's built-in fonts by tools/matcha_fonts.py:
-// u16 count, count x {u16 low, u8 w, u8 h, u16 advance (12.4), i16 left, i16 top, u32 offset},
-// then 1-bit bitmaps. The UI faces fall back to the Japanese subsets, as in matcha, then to
-// Chinese ideographs (GB2312 and Big5) the Japanese subsets lack.
+// fonts.bin, made by tools/pack_ticket.py (its layout is described there) from what
+// tools/matcha_fonts.py extracted. A glyph is read when it is first drawn. The UI faces fall back to
+// the Japanese subsets, as in matcha, then to Chinese ideographs (GB2312 and Big5) the Japanese
+// subsets lack.
 enum { F_S, F_B10, F_B12, F_J8, F_J12, F_C8, F_C12, F_D16, FACES };
-static const char *const FACE_DIR[FACES] = {"s", "b10", "b12", "j8", "j12", "c8", "c12", "d16"};
 static const signed char FACE_ASC[FACES] = {16, 20, 24, 20, 29, 20, 29, 31};
 // Text styles: matcha's SMALL, UI_10 bold and UI_12 bold.
 typedef struct { int face, fallback, fallback2, bold, lineH; } Style;
 static const Style SMALL = {F_S, F_J8, F_C8, 0, 19}, UI10B = {F_B10, F_J8, F_C8, 1, 24},
                    UI12B = {F_B12, F_J12, F_C12, 1, 29}, DATE = {F_D16, F_J12, F_C12, 1, 37};  // d16: Ubuntu Bold 16 pt, the flight ticket's dates
 
-static unsigned char fontPool[500000];  // loaded glyph blocks, kept for the whole run
-static int fontUsed;
-typedef struct { unsigned char face, blk; const unsigned char *data; } Block;
-static Block blocks[96];
-static int nBlocks;
-static const unsigned char *blockFor(int face, int blk) {
-  for (int i = 0; i < nBlocks; i++) if (blocks[i].face == face && blocks[i].blk == blk) return blocks[i].data;
-  if (nBlocks == 96) return 0;
-  char p[200], *q = p;
-  for (int i = 0; i < dirLen; i++) *q++ = dir[i];
-  if (q == p || q[-1] != '/') *q++ = '/';
-  q = sput(q, "fonts/"); q = sput(q, FACE_DIR[face]); *q++ = '/';
-  const char *hex = "0123456789abcdef";
-  *q++ = hex[blk >> 4]; *q++ = hex[blk & 15];
-  q = sput(q, ".bin");
-  unsigned char *dst = fontPool + fontUsed;
-  const int room = (int)sizeof fontPool - fontUsed - 8;  // glyph rows are read 4 bytes at a time
-  int n = room > 0 ? dsn_fs_read(p, (int)(q - p), dst, room) : -1;
-  Block *b = &blocks[nBlocks++];
-  b->face = (unsigned char)face; b->blk = (unsigned char)blk;
-  b->data = n > 2 ? dst : 0;
-  if (n > 2) fontUsed += (n + 8 + 3) & ~3;
-  return b->data;
+#define GLYPH_MAX 176    // the most bytes a glyph takes
+#define GLYPH_COUNT 112  // glyphs kept, with GLYPH_BYTES for their bitmaps
+#define BLOCK_INDEX (2 + 3 * 256)
+static unsigned char fontHas[FACES][32];  // bit per block of 256 codepoints
+static int fontOpen;                      // -1: no fonts.bin
+static struct { short face, blk; unsigned at, used; unsigned char index[BLOCK_INDEX]; } blocks[3];
+static unsigned blockUses;
+static struct { unsigned short cp, at; unsigned char face, found; } glyphs[GLYPH_COUNT];
+static unsigned char glyphSlot[256];  // hash -> glyph + 1
+static int nGlyphs, glyphUsed;
+
+static int readFont(unsigned at, void *out, int cap) {
+  char p[160];
+  return dsn_fs_read_at(p, inDir(p, "fonts.bin"), at, out, cap);
 }
-typedef struct { int w, h, adv, left, top; const unsigned char *bits; } Glyph;
-static int glyphIn(int face, unsigned cp, Glyph *g) {
-  if (cp > 0xFFFF) return 0;
-  const unsigned char *b = blockFor(face, (int)(cp >> 8));
-  if (!b) return 0;
-  int lo = 0, hi = (b[0] | b[1] << 8) - 1;
-  const int n = hi + 1;
-  const unsigned want = cp & 0xff;
-  while (lo <= hi) {  // entries are sorted by codepoint
-    const int mid = (lo + hi) >> 1;
-    const unsigned char *e = b + 2 + mid * 14;
-    const unsigned have = e[0] | e[1] << 8;
-    if (have < want) { lo = mid + 1; continue; }
-    if (have > want) { hi = mid - 1; continue; }
-    g->w = e[2]; g->h = e[3];
-    g->adv = e[4] | e[5] << 8;
-    g->left = (short)(e[6] | e[7] << 8);
-    g->top = (short)(e[8] | e[9] << 8);
-    g->bits = b + 2 + n * 14 + (e[10] | e[11] << 8 | e[12] << 16 | (unsigned)e[13] << 24);
-    return 1;
+// The list of a block's glyphs, in place of the one used longest ago; -1 when it can't be read.
+static int blockIndex(int face, int blk) {
+  int b = 0;
+  for (int i = 0; i < 3; i++) {
+    if (blocks[i].used && blocks[i].face == face && blocks[i].blk == blk) { blocks[i].used = ++blockUses; return i; }
+    if (blocks[i].used < blocks[b].used) b = i;
+  }
+  unsigned at;
+  blocks[b].used = 0;
+  if (readFont(4 + sizeof fontHas + (unsigned)(face * 256 + blk) * 4, &at, 4) != 4 || !at ||
+      readFont(at, blocks[b].index, BLOCK_INDEX) < 2) return -1;
+  blocks[b].face = (short)face; blocks[b].blk = (short)blk; blocks[b].at = at; blocks[b].used = ++blockUses;
+  return b;
+}
+static int readGlyph(int face, unsigned cp, unsigned char *out) {
+  const int b = blockIndex(face, (int)(cp >> 8));
+  if (b < 0) return 0;
+  const unsigned char *ix = blocks[b].index;
+  const int n = ix[0] | ix[1] << 8;
+  int lo = 0, hi = n - 1;
+  while (lo <= hi) {
+    const int mid = (lo + hi) >> 1, have = ix[2 + mid];
+    if (have == (int)(cp & 255)) {
+      const unsigned char *at = ix + 2 + n + 2 * mid;
+      return readFont(blocks[b].at + (unsigned)(2 + 3 * n) + (at[0] | at[1] << 8), out, GLYPH_MAX) > 6;
+    }
+    if (have < (int)(cp & 255)) lo = mid + 1; else hi = mid - 1;
   }
   return 0;
+}
+typedef struct { int w, h, adv, left, top; const unsigned char *bits; } Glyph;  // bits: until the next glyph
+static int glyphIn(int face, unsigned cp, Glyph *g) {
+  if (!fontOpen) {
+    char magic[4];
+    fontOpen = readFont(0, magic, 4) == 4 && magic[0] == 'T' && magic[3] == '1' &&
+                       readFont(4, fontHas, sizeof fontHas) == (int)sizeof fontHas ? 1 : -1;
+  }
+  if (fontOpen < 0 || cp > 0xFFFF || !(fontHas[face][cp >> 11] >> (cp >> 8 & 7) & 1)) return 0;
+  unsigned h = (cp * 31 + (unsigned)face * 67) & 255;
+  while (glyphSlot[h] && (glyphs[glyphSlot[h] - 1].cp != cp || glyphs[glyphSlot[h] - 1].face != face)) h = (h + 1) & 255;
+  if (!glyphSlot[h]) {
+    if (nGlyphs == GLYPH_COUNT || glyphUsed + GLYPH_MAX + 4 > GLYPH_BYTES) {  // full: start over
+      for (int i = 0; i < 256; i++) glyphSlot[i] = 0;
+      nGlyphs = glyphUsed = 0;
+      h = (cp * 31 + (unsigned)face * 67) & 255;
+    }
+    unsigned char *at = mem.draw.glyphs + glyphUsed;
+    const int i = nGlyphs++;
+    glyphs[i].cp = (unsigned short)cp; glyphs[i].face = (unsigned char)face;
+    glyphs[i].at = (unsigned short)glyphUsed;
+    glyphs[i].found = (unsigned char)readGlyph(face, cp, at);
+    if (glyphs[i].found) glyphUsed += 6 + (at[0] * at[1] + 7) / 8;
+    glyphSlot[h] = (unsigned char)(i + 1);
+  }
+  const int i = glyphSlot[h] - 1;
+  if (!glyphs[i].found) return 0;
+  const unsigned char *e = mem.draw.glyphs + glyphs[i].at;
+  g->w = e[0]; g->h = e[1];
+  g->left = (signed char)e[2]; g->top = (signed char)e[3];
+  g->adv = e[4] | e[5] << 8;
+  g->bits = e + 6;
+  return 1;
 }
 // The glyph for cp in a style; sets *fromFallback when the Japanese face supplied it.
 static int glyphFor(Style st, unsigned cp, Glyph *g, int *fromFallback) {
@@ -797,18 +945,19 @@ static int textWidth(Style st, const char *s) {
 }
 // ORs `n` (<= 24) bits starting at bit `k` of a glyph's bitmap into canvas row y at x.
 static void orBits(Canvas *c, int x, int y, const unsigned char *bits, int k, int n) {
-  if (y < 0 || y >= c->h || n <= 0) return;
+  if (!hasRow(c, y) || n <= 0) return;
   const unsigned char *p = bits + (k >> 3);
   unsigned v = ((unsigned)p[0] << 24 | (unsigned)p[1] << 16 | (unsigned)p[2] << 8 | p[3]) << (k & 7);
   v &= ~0u << (32 - n);
   if (x < 0) { if (x <= -32) return; v <<= -x; x = 0; }
   unsigned *r = row(c, y);
-  const int i = x >> 5, o = x & 31;
-  if (i < c->stride) r[i] |= v >> o;
-  if (o && i + 1 < c->stride) r[i + 1] |= v << (32 - o);
+  const int i = x >> 5, o = x & 31, words = (c->w + 31) / 32;
+  if (i < words) r[i] |= v >> o;
+  if (o && i + 1 < words) r[i + 1] |= v << (32 - o);
 }
 // Draws one line with its top at y; bold styles thicken the borrowed Japanese glyphs by a pixel.
 static void drawText(Canvas *c, int x, int y, Style st, const char *s) {
+  if (!hasLine(c, y)) return;
   int acc = 0;
   while (*s) {
     Glyph g; int fb;
@@ -824,6 +973,7 @@ static void drawText(Canvas *c, int x, int y, Style st, const char *s) {
   }
 }
 static void drawTextAligned(Canvas *c, int x, int y, int w, Style st, const char *s, int align) {
+  if (!hasLine(c, y)) return;
   const int tw = textWidth(st, s);
   drawText(c, align == DSN_ALIGN_CENTER ? x + (w - tw) / 2 : align == DSN_ALIGN_RIGHT ? x + w - tw : x, y, st, s);
 }
@@ -910,9 +1060,8 @@ static int inShape(int shape, int w, int h, int x, int y) {
 }
 // One row of a piece's paper: every pixel inShape(), tested one by one only near its corners
 // and along the tear.
-static void paperRow(Canvas *p, int shape, int y) {
-  const int w = p->w, h = p->h, n = p->stride;
-  unsigned *r = row(p, y);
+static void paperRow(unsigned *r, int shape, int w, int h, int y) {
+  const int n = (w + 31) / 32;
   for (int i = 0; i < n; i++) r[i] = ~0u;
   if (w & 31) r[n - 1] = ~0u << (32 - (w & 31));
   const int tearRow = shape == SHAPE_TOP ? y >= h - 1 - TEAR : y < TEAR;
@@ -921,40 +1070,40 @@ static void paperRow(Canvas *p, int shape, int y) {
     for (int x = 0, m = 0; x < w; x++, m = m + 1 == TEAR_PERIOD ? 0 : m + 1) {  // m = x % period
       const int tear = iabs(m - TEAR_PERIOD / 2) * TEAR * 2 / TEAR_PERIOD;  // tearAt(x)
       const int out = shape == SHAPE_TOP ? y > h - 1 - TEAR + tear : y < tear;
-      if (out || ((x < CORNER || x >= w - CORNER) && !inShape(shape, w, h, x, y))) cvClr(p, x, y);
+      if (out || ((x < CORNER || x >= w - CORNER) && !inShape(shape, w, h, x, y))) r[x >> 5] &= ~(0x80000000u >> (x & 31));
     }
   } else if (cornerRow) {
     for (int x = 0; x < CORNER; x++) {
-      if (!inShape(shape, w, h, x, y)) cvClr(p, x, y);
-      if (!inShape(shape, w, h, w - 1 - x, y)) cvClr(p, w - 1 - x, y);
+      const int o = w - 1 - x;
+      if (!inShape(shape, w, h, x, y)) r[x >> 5] &= ~(0x80000000u >> (x & 31));
+      if (!inShape(shape, w, h, o, y)) r[o >> 5] &= ~(0x80000000u >> (o & 31));
     }
   }
 }
 // Adds the piece's outline to ink: paper whose neighbourhood (3 px across, 2 px diagonally)
 // leaves the paper. Rows away from the corners and the tear are solid, so only their ends ink.
 static void outline(Canvas *ink, int shape) {
-  Canvas paper;
-  const int mark = poolUsed;
-  if (!canvasNew(&paper, ink->w, ink->h)) return;
-  const int w = paper.w, h = paper.h, n = paper.stride, M = CORNER + BORDER + TEAR;
-  for (int y = 0; y < h; y++)  // only the bands the outline is computed in, and their neighbours
-    if (y < M + 3 || y >= h - M - 3) paperRow(&paper, shape, y);
+  Canvas paper;  // the last 7 rows, row y at y % 7
+  const int mark = poolUsed, w = ink->w, h = ink->h, n = (w + 31) / 32, M = CORNER + BORDER + TEAR;
+  if (n > 32 || !canvasNew(&paper, w, 7)) return;
+  int held[7] = {-1, -1, -1, -1, -1, -1, -1};
   static const signed char OFF[8][2] = {{-3, 0}, {3, 0}, {0, -3}, {0, 3}, {-2, -2}, {2, -2}, {-2, 2}, {2, 2}};
   unsigned e[32];
-  if (n > 32) { poolUsed = mark; return; }
-  for (int y = 0; y < h; y++) {
+  for (int y = imax(ink->y0, 0); y < imin(ink->y0 + ink->rows, h); y++) {
     if (y >= M && y < h - M) {
       for (int x = 0; x < BORDER; x++) cvSet(ink, x, y), cvSet(ink, w - 1 - x, y);
       continue;
     }
-    for (int i = 0; i < n; i++) e[i] = row(&paper, y)[i];
+    for (int sy = imax(y - 3, 0); sy <= imin(y + 3, h - 1); sy++)
+      if (held[sy % 7] != sy) { paperRow(row(&paper, sy % 7), shape, w, h, sy); held[sy % 7] = sy; }
+    const unsigned *p = row(&paper, y % 7);
+    for (int i = 0; i < n; i++) e[i] = p[i];
     for (int k = 0; k < 8; k++) {
       const int sy = y + OFF[k][1];
       if (sy < 0 || sy >= h) { wclear(e, n); break; }
-      andShifted(e, row(&paper, sy), n, -OFF[k][0]);
+      andShifted(e, row(&paper, sy % 7), n, -OFF[k][0]);
     }
     unsigned *d = row(ink, y);
-    const unsigned *p = row(&paper, y);
     for (int i = 0; i < n; i++) d[i] |= p[i] & ~e[i];
   }
   poolUsed = mark;
@@ -981,70 +1130,95 @@ static void turnDims(int w, int h, Turn t, int *dw, int *dh) {
   *dh = (h + ((as * *dw) >> 16) + 16 + 7) & ~7;
 }
 
-// Turns src about its centre into a new dw x dh canvas by three shears -- rows, columns, rows:
-// x -= tan(a/2) y, then y += sin(a) x, then x -= tan(a/2) y again. Only rows that can hold ink
-// are visited.
-static int turnCanvas(const Canvas *src, Turn t, Canvas *out) {
+// Turns a w x h piece about its centre by three shears -- rows, columns, rows:
+// x -= tan(a/2) y, then y += sin(a) x, then x -= tan(a/2) y again. compose() draws the rows of the
+// piece a canvas holds; it is asked for each row once, from the top. use() gets the turned piece,
+// as bands of a dw x dh canvas.
+typedef void (*Bands)(Canvas *c);
+static void turned(Bands compose, int w, int h, Turn t, Bands use) {
   int dw, dh;
-  turnDims(src->w, src->h, t, &dw, &dh);
-  Canvas a, b;
-  if (!canvasNew(&a, dw, dh) || !canvasNew(&b, dw, dh)) return 0;
-  const int n = a.stride, cx = dw / 2, cy = dh / 2, ox = cx - src->w / 2, oy = cy - src->h / 2;
-  if (n > 32) return 0;
-  for (int y = 0; y < src->h; y++) {  // centred in b, sheared on the way
-    unsigned tmp[32];
-    wclear(tmp, n);
-    for (int i = 0; i < src->stride && i < n; i++) tmp[i] = row(src, y)[i];
-    orShifted(row(&b, y + oy), tmp, n, ox + rnd16(-t.t * (y + oy - cy)));
-  }
-  int kmin = 0, kmax = 0;
-  for (int bx = 0; bx < n; bx++) {  // columns: the 32 of a word, in runs that move alike
-    int bit = 0;
-    while (bit < 32) {
-      const int k = rnd16(t.s * (bx * 32 + bit - cx));
-      int end = bit + 1;
-      while (end < 32 && rnd16(t.s * (bx * 32 + end - cx)) == k) end++;
-      const unsigned mask = end - bit == 32 ? ~0u : ((1u << (end - bit)) - 1) << (32 - end);
-      kmin = imin(kmin, k); kmax = imax(kmax, k);
-      const int y0 = imax(oy, -k), y1 = imin(oy + src->h, dh - k);
-      for (int y = y0; y < y1; y++) a.b[(y + k) * n + bx] |= b.b[y * n + bx] & mask;
-      bit = end;
+  turnDims(w, h, t, &dw, &dh);
+  const int n = (dw + 31) / 32, cx = dw / 2, cy = dh / 2, ox = cx - w / 2, oy = cy - h / 2, mark = poolUsed;
+  const int ka = rnd16(t.s * -cx), kb = rnd16(t.s * (n * 32 - 1 - cx));  // how far the columns move, from end to end
+  const int kmin = imin(ka, kb), kmax = imax(ka, kb), span = kmax - kmin, end = imin(dh, oy + h + kmax);
+  const int room = 7 * n;  // for outline()
+  const int most = imin(((poolLeft() - room) / n - span) / 2, 64);
+  if (n > 32 || most < 1) return;
+  Canvas a, b;  // the turned band, and the rows of the piece it needs, sheared once
+  int y = imax(0, oy + kmin) / BAND_STEP * BAND_STEP;
+  if (!canvasBand(&a, dw, dh, y, most) || !canvasBand(&b, dw, dh, y - kmax, most + span)) { poolUsed = mark; return; }
+  unsigned tmp[32];
+  for (int have = b.y0, rows; y < end; y += rows) {  // b holds its rows up to `have`
+    rows = bandRows(y, most);
+    const int bEnd = b.y0 + rows + span;
+    wclear(row(&b, have), n * (bEnd - have));
+    const int from = imax(have, oy), to = imin(bEnd, oy + h);
+    if (from < to) {
+      Canvas piece = {row(&b, from), w, h, n, from - oy, to - from};
+      compose(&piece);
+      for (int r = from; r < to; r++) {
+        unsigned *d = row(&b, r);
+        for (int i = 0; i < n; i++) tmp[i] = d[i], d[i] = 0;
+        orShifted(d, tmp, n, ox + rnd16(-t.t * (r - cy)));
+      }
     }
+    a.y0 = y;
+    a.rows = imin(rows, end - y);
+    wclear(a.b, n * a.rows);
+    for (int bx = 0; bx < n; bx++) {  // columns: the 32 of a word, in runs that move alike
+      int bit = 0;
+      while (bit < 32) {
+        const int k = rnd16(t.s * (bx * 32 + bit - cx));
+        int stop = bit + 1;
+        while (stop < 32 && rnd16(t.s * (bx * 32 + stop - cx)) == k) stop++;
+        const unsigned mask = stop - bit == 32 ? ~0u : ((1u << (stop - bit)) - 1) << (32 - stop);
+        const int y0 = imax(y - k, oy), y1 = imin(y + a.rows - k, oy + h);
+        const unsigned *s = row(&b, y0) + bx;
+        unsigned *d = row(&a, y0 + k) + bx;
+        for (int r = y0; r < y1; r++, s += n, d += n) *d |= *s & mask;
+        bit = stop;
+      }
+    }
+    for (int r = y; r < y + a.rows; r++) {
+      unsigned *d = row(&a, r);
+      for (int i = 0; i < n; i++) tmp[i] = d[i], d[i] = 0;
+      orShifted(d, tmp, n, rnd16(-t.t * (r - cy)));
+    }
+    use(&a);
+    for (int i = 0; i < n * span; i++) b.b[i] = b.b[i + n * rows];
+    have = bEnd;
+    b.y0 += rows;
   }
-  wclear(row(&b, oy), n * src->h);
-  for (int y = imax(0, oy + kmin); y < imin(dh, oy + src->h + kmax); y++)
-    orShifted(row(&b, y), row(&a, y), n, rnd16(-t.t * (y - cy)));
-  *out = b;
-  return 1;
+  poolUsed = mark;
 }
 
 // Draws a composed piece turned about its centre (cx, cy). The screen under the ticket is
 // blank, so only the ink is drawn.
-static void drawTurned(const Canvas *ink, Turn t, int cx, int cy) {
-  const int mark = poolUsed;
-  Canvas k;
-  if (turnCanvas(ink, t, &k)) blit(&k, cx - k.w / 2, cy - k.h / 2, DSN_BLACK);
-  poolUsed = mark;
+static int turnedX, turnedY;
+static void blitTurned(Canvas *c) { blit(c, turnedX - c->w / 2, turnedY - c->h / 2, DSN_BLACK); }
+static void drawTurned(Bands compose, int w, int h, Turn t, int cx, int cy) {
+  turnedX = cx; turnedY = cy;
+  turned(compose, w, h, t, blitTurned);
 }
-// A 2 px halo around a canvas's ink, as a new canvas.
-static int haloOf(const Canvas *k, Canvas *halo) {
-  Canvas wide;
-  const int n = k->stride, h = k->h;
-  if (!canvasNew(&wide, k->w, h) || !canvasNew(halo, k->w, h)) return 0;
-  for (int y = 0; y < h; y++) {
-    unsigned any = 0;
-    for (int i = 0; i < n; i++) any |= row(k, y)[i];
-    if (any)  // most rows of a turned strip are empty
-      for (int dx = -2; dx <= 2; dx++) orShifted(row(&wide, y), row(k, y), n, dx);
+// Draws a 2 px halo around a canvas's ink, white, with the canvas at (x, y).
+static void blitHalo(const Canvas *k, int x, int y) {
+  const int n = k->stride, h = k->h, mark = poolUsed, most = poolLeft() / n;
+  Canvas o;
+  for (int y0 = 0, rows; y0 < h && most > 0; y0 += rows) {
+    rows = bandRows(y0, most);
+    if (!canvasBand(&o, k->w, h, y0, imin(rows, h - y0))) break;
+    for (int s = imax(y0 - 2, 0); s < imin(y0 + o.rows + 2, h); s++) {
+      unsigned any = 0, wide[32];
+      for (int i = 0; i < n; i++) any |= row(k, s)[i];
+      if (!any) continue;  // most rows of a turned strip are empty
+      wclear(wide, n);
+      for (int dx = -2; dx <= 2; dx++) orShifted(wide, row(k, s), n, dx);
+      for (int r = s - 2; r <= s + 2; r++)
+        if (hasRow(&o, r)) for (int i = 0; i < n; i++) row(&o, r)[i] |= wide[i];
+    }
+    blit(&o, x, y, DSN_WHITE);
+    poolUsed = mark;
   }
-  for (int y = 0; y < h; y++)
-    for (int dy = -2; dy <= 2; dy++)
-      if (y + dy >= 0 && y + dy < h) {
-        unsigned *o = row(halo, y);
-        const unsigned *s = row(&wide, y + dy);
-        for (int i = 0; i < n; i++) o[i] |= s[i];
-      }
-  return 1;
 }
 
 // ---------------------------------------------------------------- the ticket
@@ -1074,14 +1248,15 @@ static int stubHeight(void) {
 // The stub: the read in numbers. The milestone across the top, then time and days.
 static void composeStub(Canvas *c) {
   const int w = c->w, pad = 18;
-  char line[200], shown[200], *p;
+  outline(c, SHAPE_STUB);
+  char text[200], shown[200], *p;
   if (booksFinished) {  // "Your 14th book · 6th in 日本語"
-    p = sput(line, "Your ");
+    p = sput(text, "Your ");
     p = ordinal(booksFinished, p);
     p = sput(p, " book");
     const char *ln = langName(langCode);
     if (langFinished && ln) { p = sput(p, " · "); p = ordinal(langFinished, p); p = sput(p, " in "); sput(p, ln); }
-    truncated(SMALL, line, w - 2 * pad, shown, sizeof shown);
+    truncated(SMALL, text, w - 2 * pad, shown, sizeof shown);
     drawText(c, pad, TEAR + 10, SMALL, shown);
   }
   char v0[16], v1[16];
@@ -1097,75 +1272,109 @@ static void composeStub(Canvas *c) {
   }
 }
 
-// The stamp, pre-turned by tools/make_stamps.py: stamps/<wording>.bin holds u32 width, height,
-// then the turned ink and its 2 px halo, row by row in canvas words.
-static int loadStamp(Canvas *ink, Canvas *halo) {
-  char p[200], *q = p;
-  for (int i = 0; i < dirLen; i++) *q++ = dir[i];
-  if (q == p || q[-1] != '/') *q++ = '/';
-  q = sput(q, "stamps/"); q = sput(q, stampFor(langTag)); q = sput(q, ".bin");
-  const int n = dsn_fs_read(p, (int)(q - p), buf, sizeof buf);
-  if (n < 8) return 0;
-  const unsigned char *u = (const unsigned char *)buf;
-  const int w = u[0] | u[1] << 8, h = u[4] | u[5] << 8;
-  if (!canvasNew(ink, w, h) || !canvasNew(halo, w, h) || n < 8 + 8 * ink->stride * h) return 0;
-  const int words = ink->stride * h;
-  for (int i = 0; i < 2 * words; i++) {
-    const unsigned char *b = u + 8 + 4 * i;
-    const unsigned v = b[0] | b[1] << 8 | b[2] << 16 | (unsigned)b[3] << 24;
-    if (i < words) ink->b[i] = v; else halo->b[i - words] = v;
+// The stamps, pre-turned by tools/make_stamps.py: stamps.bin holds them one after the other, each
+// u32 width, height, then the turned ink and its 2 px halo, row by row in canvas words.
+static void blitStamp(int part, int cx, int cy, int color) {  // part 0: the ink, 1: the halo
+  char p[160];
+  const int pl = inDir(p, "stamps.bin"), mark = poolUsed;
+  unsigned dims[2];
+  if (dsn_fs_read_at(p, pl, 0, dims, 8) != 8) return;  // all have the same size
+  const int w = (int)dims[0], h = (int)dims[1], stride = (w + 31) / 32, words = stride * h;
+  const int most = poolLeft() / stride;
+  const unsigned at = (unsigned)(stampFor(langTag) * (8 + 8 * words) + 8 + 4 * part * words);
+  for (int y = 0, rows; y < h && most > 0; y += rows) {
+    Canvas c;
+    rows = bandRows(y, most);
+    if (!canvasBand(&c, w, h, y, imin(rows, h - y))) break;
+    const int n = 4 * stride * c.rows;
+    if (dsn_fs_read_at(p, pl, at + (unsigned)(4 * stride * y), c.b, n) == n) blit(&c, cx - w / 2, cy - h / 2, color);
+    poolUsed = mark;
   }
-  return 1;
 }
 
 // The stamp's dates under 読了, inside the inner ring: the start day in the small face, joined by
 // a short tick to the finish day in bold. A book read within one day shows the finish only. They
 // are turned on their own and placed where they sit on the turned stamp.
+static char stampStarted[16], stampFinished[16];
+static Canvas turnedDates;
+static void composeDates(Canvas *c) {
+  int y = 0;
+  if (stampStarted[0]) {
+    drawTextAligned(c, 0, 0, STAMP_SIZE, SMALL, stampStarted, DSN_ALIGN_CENTER);
+    cvLine(c, STAMP_SIZE / 2, SMALL.lineH + 1, STAMP_SIZE / 2, SMALL.lineH + 6);
+    y = SMALL.lineH + 7;
+  }
+  drawTextAligned(c, 0, y, STAMP_SIZE, UI10B, stampFinished, DSN_ALIGN_CENTER);
+}
+static void keepDates(Canvas *c) {
+  for (int y = c->y0; y < c->y0 + c->rows; y++)
+    for (int i = 0; i < c->stride; i++) row(&turnedDates, y)[i] = row(c, y)[i];
+}
 static void drawStamp(int cx, int cy) {
   const int mark = poolUsed;
-  Canvas ink, halo, dates, dk, dh;
-  if (!loadStamp(&ink, &halo)) { poolUsed = mark; return; }
-  char started[16] = "", finished[16] = "";
+  stampStarted[0] = stampFinished[0] = 0;
   const unsigned fin = bookFinish ? bookFinish : today;
-  if (fin) fmtStampDate(fin, finished);
-  if (bookFirst && bookFirst < fin) fmtStampDate(bookFirst, started);
-  const int top = STAMP_SIZE * (started[0] ? 56 : 60) / 100;
-  const int h = (started[0] ? SMALL.lineH + 7 : 0) + UI10B.lineH;
-  int haveDates = 0;
-  if (finished[0] && canvasNew(&dates, STAMP_SIZE, h)) {
-    int y = 0;
-    if (started[0]) {
-      drawTextAligned(&dates, 0, 0, STAMP_SIZE, SMALL, started, DSN_ALIGN_CENTER);
-      cvLine(&dates, STAMP_SIZE / 2, SMALL.lineH + 1, STAMP_SIZE / 2, SMALL.lineH + 6);
-      y = SMALL.lineH + 7;
-    }
-    drawTextAligned(&dates, 0, y, STAMP_SIZE, UI10B, finished, DSN_ALIGN_CENTER);
-    haveDates = turnCanvas(&dates, STAMP_TURN, &dk) && haloOf(&dk, &dh);
-  }
-  int dx = cx, dy = cy;
+  if (fin) fmtStampDate(fin, stampFinished);
+  if (bookFirst && bookFirst < fin) fmtStampDate(bookFirst, stampStarted);
+  const int top = STAMP_SIZE * (stampStarted[0] ? 56 : 60) / 100;
+  const int h = (stampStarted[0] ? SMALL.lineH + 7 : 0) + UI10B.lineH;
+  int dw, dh, dx = cx, dy = cy;
+  turnDims(STAMP_SIZE, h, STAMP_TURN, &dw, &dh);
+  const int haveDates = stampFinished[0] && canvasNew(&turnedDates, dw, dh);
+  if (haveDates) turned(composeDates, STAMP_SIZE, h, STAMP_TURN, keepDates);
   turnPoint(STAMP_SIZE / 2, top + h / 2, STAMP_SIZE, STAMP_SIZE, STAMP_TURN, cx, cy, &dx, &dy);
   // Halos first, so neither the stamp's nor the dates' blanks the other's ink.
-  blit(&halo, cx - halo.w / 2, cy - halo.h / 2, DSN_WHITE);
-  if (haveDates) blit(&dh, dx - dh.w / 2, dy - dh.h / 2, DSN_WHITE);
-  blit(&ink, cx - ink.w / 2, cy - ink.h / 2, DSN_BLACK);
-  if (haveDates) blit(&dk, dx - dk.w / 2, dy - dk.h / 2, DSN_BLACK);
+  blitStamp(1, cx, cy, DSN_WHITE);
+  if (haveDates) blitHalo(&turnedDates, dx - dw / 2, dy - dh / 2);
+  blitStamp(0, cx, cy, DSN_BLACK);
+  if (haveDates) blit(&turnedDates, dx - dw / 2, dy - dh / 2, DSN_BLACK);
   poolUsed = mark;
+}
+
+// The top half: the cover and the title.
+static struct {
+  int w, h, coverW, coverH, hasCover, lines;
+  char l1[TITLE_MAX + 8], l2[TITLE_MAX + 8];
+} top;
+static void composeTop(Canvas *c) {
+  const int coverX = (top.w - top.coverW) / 2, coverY = 12, coverW = top.coverW, coverH = top.coverH;
+  outline(c, SHAPE_TOP);
+  if (top.hasCover) {  // the cover's byte rows, as words, shifted into place
+    const int bw = cover[0] | cover[1] << 8, bs = (bw + 7) / 8, n = (top.w + 31) / 32;
+    unsigned tmp[32];
+    for (int y = 0; y < coverH && n <= 32; y++) {
+      if (!hasRow(c, coverY + y)) continue;
+      wclear(tmp, n);
+      const unsigned char *src = cover + 4 + y * bs;
+      for (int i = 0; i < bs && (i >> 2) < n; i++) tmp[i >> 2] |= (unsigned)src[i] << (24 - 8 * (i & 3));
+      if (coverW < n * 32) {
+        const int wi = coverW >> 5;
+        if (coverW & 31) tmp[wi] &= ~0u << (32 - (coverW & 31)); else if (wi < n) tmp[wi] = 0;
+        for (int i = wi + 1; i < n; i++) tmp[i] = 0;
+      }
+      orShifted(row(c, coverY + y), tmp, n, coverX);
+    }
+  }
+  for (int x = 0; x < coverW; x++) cvSet(c, coverX + x, coverY), cvSet(c, coverX + x, coverY + coverH - 1);
+  for (int y = 0; y < coverH; y++) cvSet(c, coverX, coverY + y), cvSet(c, coverX + coverW - 1, coverY + y);
+  const int ty = coverY + coverH + 8;
+  drawTextAligned(c, 0, ty, top.w, UI12B, top.l1, DSN_ALIGN_CENTER);
+  if (top.lines > 1) drawTextAligned(c, 0, ty + UI12B.lineH, top.w, UI12B, top.l2, DSN_ALIGN_CENTER);
 }
 
 static int buttonsY, buttonsX, buttonsW;
 static void drawTicket(int bottom) {
   const int lineH = UI12B.lineH;
   const int stubH = stubHeight(), stubW = imin(380, W - 40);
-  char l1[TITLE_MAX + 8], l2[TITLE_MAX + 8];
   // Wrapped to the narrowest the top half gets, so the lines fit whatever the cover's width.
-  const int tl = wrap2(UI12B, title, MIN_TOP_W - 24, l1, l2, sizeof l1), titleH = lineH * tl;
+  const int tl = wrap2(UI12B, title, MIN_TOP_W - 24, top.l1, top.l2, sizeof top.l1), titleH = lineH * tl;
   const int topChrome = 12 + 8 + titleH + 10 + TEAR;
   const int maxCoverH = bottom - 8 - topChrome - TEAR_GAP - stubH - 28;
 
   int coverW = 0, coverH = 0;
-  int want = imin(maxCoverH, COVER_HEIGHT);
+  int want = imin(maxCoverH, COVER_H);
   for (int tries = 0; tries < 3 && want >= 40; tries++) {
-    const int n = dsn_book_cover(bookPath, slen(bookPath), want, cover, sizeof cover);
+    const int n = bookCover(bookPath, &bookThumb, want, cover, sizeof cover);
     if (n == DSN_ERR_TOO_BIG) { want = want * 3 / 4; continue; }
     if (n <= 4) break;
     coverW = cover[0] | cover[1] << 8;
@@ -1186,42 +1395,9 @@ static void drawTicket(int bottom) {
   const int coverX = (topW - coverW) / 2, coverY = 12;
   const int topCx = topX + topW / 2, topCy = topY + topH / 2;
 
-  // Top half: the cover and the title.
-  Canvas top;
-  const int mark = poolUsed;
-  if (canvasNew(&top, topW, topH)) {
-    outline(&top, SHAPE_TOP);
-    if (hasCover) {  // the cover's byte rows, as words, shifted into place
-      const int bw = cover[0] | cover[1] << 8, bs = (bw + 7) / 8, n = top.stride;
-      unsigned tmp[32];
-      for (int y = 0; y < coverH && n <= 32; y++) {
-        wclear(tmp, n);
-        const unsigned char *src = cover + 4 + y * bs;
-        for (int i = 0; i < bs && (i >> 2) < n; i++) tmp[i >> 2] |= (unsigned)src[i] << (24 - 8 * (i & 3));
-        if (coverW < n * 32) {
-          const int wi = coverW >> 5;
-          if (coverW & 31) tmp[wi] &= ~0u << (32 - (coverW & 31)); else if (wi < n) tmp[wi] = 0;
-          for (int i = wi + 1; i < n; i++) tmp[i] = 0;
-        }
-        orShifted(row(&top, coverY + y), tmp, n, coverX);
-      }
-    }
-    for (int x = 0; x < coverW; x++) cvSet(&top, coverX + x, coverY), cvSet(&top, coverX + x, coverY + coverH - 1);
-    for (int y = 0; y < coverH; y++) cvSet(&top, coverX, coverY + y), cvSet(&top, coverX + coverW - 1, coverY + y);
-    int ty = coverY + coverH + 8;
-    drawTextAligned(&top, 0, ty, topW, UI12B, l1, DSN_ALIGN_CENTER);
-    if (tl > 1) drawTextAligned(&top, 0, ty + lineH, topW, UI12B, l2, DSN_ALIGN_CENTER);
-    drawTurned(&top, TOP_TURN, topCx, topCy);
-  }
-  poolUsed = mark;
-
-  Canvas stub;
-  if (canvasNew(&stub, stubW, stubH)) {
-    outline(&stub, SHAPE_STUB);
-    composeStub(&stub);
-    drawTurned(&stub, STUB_TURN, stubX + stubW / 2, stubY + stubH / 2);
-  }
-  poolUsed = mark;
+  top.w = topW; top.h = topH; top.coverW = coverW; top.coverH = coverH; top.hasCover = hasCover; top.lines = tl;
+  drawTurned(composeTop, topW, topH, TOP_TURN, topCx, topCy);
+  drawTurned(composeStub, stubW, stubH, STUB_TURN, stubX + stubW / 2, stubY + stubH / 2);
 
   // Pressed on the cover's lower right corner, wherever the tilt carried it, hanging off the
   // cover's right edge but never off the screen.
@@ -1286,7 +1462,7 @@ static void drawButtons(void) {
   int textX = cx + 16;
   const int thumbH = h - 14;
   static int n = 0;  // fetched once: a selection change redraws only the buttons
-  if (!n) n = dsn_book_cover(nextPath, slen(nextPath), thumbH, nextThumb, sizeof nextThumb);
+  if (!n) n = bookCover(nextPath, &nextThumbFile, thumbH, nextThumb, sizeof nextThumb);
   if (n > 4) {
     const int tw = nextThumb[0] | nextThumb[1] << 8, th = nextThumb[2] | nextThumb[3] << 8;
     dsn_fill(cx + 10, y + 7, tw, th, DSN_WHITE);  // on the black button the cover's ink would vanish
@@ -1342,13 +1518,14 @@ static void dateText(unsigned day, char *date, char *year) {
 // Text, barcode and dots go into one canvas the size of the pass, put on screen with one call.
 static Canvas fc;
 static void put(int x, int y, Style st, const char *s, int align, int w, int track) {
+  if (!hasLine(&fc, y)) return;
   tracking = track;
   const int tw = textWidth(st, s);
   drawText(&fc, align == DSN_ALIGN_RIGHT ? x + w - tw : x, y, st, s);
   tracking = 0;
 }
 static void box(int x, int y, int w, int h) {  // a filled rectangle, a word at a time
-  for (int r = imax(y, 0); r < imin(y + h, fc.h); r++) {
+  for (int r = imax(y, fc.y0); r < imin(y + h, fc.y0 + fc.rows); r++) {
     unsigned *row_ = row(&fc, r);
     for (int xx = imax(x, 0); xx < imin(x + w, fc.w);) {
       const int o = xx & 31, n = imin(32 - o, imin(x + w, fc.w) - xx);
@@ -1364,8 +1541,7 @@ static void dot(int cx, int cy) {  // a 6 px round dot
 static void drawFlight(int bottom) {
   const int cw = imin(W - 40, 440), ch = 594, pad = 26, inner = cw - 2 * pad;
   const int cx = (W - cw) / 2, cy = imax(8, (bottom - ch) / 2);
-  const int mark = poolUsed;
-  if (!canvasNew(&fc, cw, ch)) return;
+  const int mark = poolUsed, most = poolLeft() / ((cw + 31) / 32);
   dsn_stroke(cx, cy, cw, ch, DSN_BLACK, 2, 18, DSN_CORNERS_ALL);
 
   // The two dates and the plane's dotted arc between them.
@@ -1374,84 +1550,89 @@ static void drawFlight(int bottom) {
   char d1[12], y1[8], d2[12], y2[8];
   dateText(first, d1, y1);
   dateText(finish, d2, y2);
-  put(pad + 36, 22 + (26 - UI12B.lineH) / 2 + 1, UI12B, "READING PASS", DSN_ALIGN_LEFT, 0, 2);
   const int labelY = 78, dateY = labelY + SMALL.lineH + 2, yearY = dateY + DATE.lineH + 2;
-  put(pad, labelY, SMALL, "STARTED", DSN_ALIGN_LEFT, inner, 2);
-  put(pad, labelY, SMALL, "FINISHED", DSN_ALIGN_RIGHT, inner, 2);
-  put(pad, dateY, DATE, d1, DSN_ALIGN_LEFT, inner, 0);
-  put(pad, dateY, DATE, d2, DSN_ALIGN_RIGHT, inner, 0);
-  put(pad, yearY, SMALL, y1, DSN_ALIGN_LEFT, inner, 0);
-  put(pad, yearY, SMALL, y2, DSN_ALIGN_RIGHT, inner, 0);
   const int a0 = pad + textWidth(DATE, d1) + 14, a1 = pad + inner - textWidth(DATE, d2) - 14, mid = (a0 + a1) / 2;
   const int baseY = dateY + DATE.lineH / 2, rise = 22, half = (a1 - a0) / 2;
   const int arc = a1 - a0 > 60;
-  if (arc)
-    for (int x = a0; x <= a1; x += 7) {  // a parabola, dotted, with a gap for the plane
-      const int t = x - mid;
-      if (iabs(t) > 24) box(x, baseY - rise + rise * t / half * t / half, 2, 2);
+  const int bookY = 210, coverW = 64, coverH = 96, perfY = 485, barY = 508;
+  for (int y0 = 0, rows; y0 < ch; y0 += rows) {
+    rows = bandRows(y0, most);
+    if (!canvasBand(&fc, cw, ch, y0, imin(rows, ch - y0))) return;
+    put(pad + 36, 22 + (26 - UI12B.lineH) / 2 + 1, UI12B, "READING PASS", DSN_ALIGN_LEFT, 0, 2);
+    put(pad, labelY, SMALL, "STARTED", DSN_ALIGN_LEFT, inner, 2);
+    put(pad, labelY, SMALL, "FINISHED", DSN_ALIGN_RIGHT, inner, 2);
+    put(pad, dateY, DATE, d1, DSN_ALIGN_LEFT, inner, 0);
+    put(pad, dateY, DATE, d2, DSN_ALIGN_RIGHT, inner, 0);
+    put(pad, yearY, SMALL, y1, DSN_ALIGN_LEFT, inner, 0);
+    put(pad, yearY, SMALL, y2, DSN_ALIGN_RIGHT, inner, 0);
+    if (arc)
+      for (int x = a0; x <= a1; x += 7) {  // a parabola, dotted, with a gap for the plane
+        const int t = x - mid;
+        if (iabs(t) > 24) box(x, baseY - rise + rise * t / half * t / half, 2, 2);
+      }
+    box(pad, 188, inner, 1);
+
+    // The book.
+    const int tx = pad + coverW + 18, tw = pad + inner - tx;
+    const int blockH = SMALL.lineH + 6 + UI12B.lineH + 4 + SMALL.lineH, ty = bookY + (coverH - blockH) / 2;
+    char shown[TITLE_MAX + 8];
+    put(tx, ty, SMALL, "BOOK", DSN_ALIGN_LEFT, tw, 2);
+    if (hasLine(&fc, ty + SMALL.lineH + 6)) truncated(UI12B, title, tw, shown, sizeof shown);
+    put(tx, ty + SMALL.lineH + 6, UI12B, shown, DSN_ALIGN_LEFT, tw, 0);
+    if (author[0] && hasLine(&fc, ty + SMALL.lineH + 6 + UI12B.lineH + 4)) {
+      truncated(SMALL, author, tw, shown, sizeof shown);
+      put(tx, ty + SMALL.lineH + 6 + UI12B.lineH + 4, SMALL, shown, DSN_ALIGN_LEFT, tw, 0);
     }
-  box(pad, 188, inner, 1);
 
-  // The book.
-  const int bookY = 210, coverW = 64, coverH = 96, tx = pad + coverW + 18, tw = pad + inner - tx;
-  const int blockH = SMALL.lineH + 6 + UI12B.lineH + 4 + SMALL.lineH, ty = bookY + (coverH - blockH) / 2;
-  char shown[TITLE_MAX + 8];
-  put(tx, ty, SMALL, "BOOK", DSN_ALIGN_LEFT, tw, 2);
-  truncated(UI12B, title, tw, shown, sizeof shown);
-  put(tx, ty + SMALL.lineH + 6, UI12B, shown, DSN_ALIGN_LEFT, tw, 0);
-  if (author[0]) {
-    truncated(SMALL, author, tw, shown, sizeof shown);
-    put(tx, ty + SMALL.lineH + 6 + UI12B.lineH + 4, SMALL, shown, DSN_ALIGN_LEFT, tw, 0);
-  }
+    // Five figures, three to a row.
+    char v[5][16];
+    const unsigned sessions = bookSessions ? bookSessions : 1;
+    fmtMinutes(bookSecs / 60, v[0]);
+    utoa(finish >= first ? finish - first + 1 : 1, v[1]);
+    utoa(bookDays ? bookDays : 1, v[2]);
+    utoa(sessions, v[3]);
+    fmtMinutes(bookSecs / 60 / sessions, v[4]);
+    static const char *const NAMES[5] = {"READING TIME", "DAYS TO FINISH", "DAYS READ", "SESSIONS", "AVG. SESSION"};
+    const int rowH = SMALL.lineH + 6 + UI12B.lineH + 22;
+    for (int i = 0; i < 5; i++) {
+      static const int COL[4] = {0, 35, 72, 100};  // % of the width: the long labels get the room
+      const int c = i % 3, x = pad + inner * COL[c] / 100, y = 336 + rowH * (i / 3);
+      const int colW = inner * (COL[c + 1] - COL[c]) / 100;
+      if (!hasLine(&fc, y) && !hasLine(&fc, y + SMALL.lineH + 6)) continue;
+      int track = 2;  // spaced out like the other labels, as far as the column allows
+      while (track > 0 && (tracking = track, textWidth(SMALL, NAMES[i])) > colW - 8) track--;
+      tracking = 0;
+      put(x, y, SMALL, NAMES[i], DSN_ALIGN_LEFT, colW, track);
+      put(x, y + SMALL.lineH + 6, UI12B, v[i], DSN_ALIGN_LEFT, colW, 0);
+    }
 
-  // Five figures, three to a row.
-  char v[5][16];
-  const unsigned sessions = bookSessions ? bookSessions : 1;
-  fmtMinutes(bookSecs / 60, v[0]);
-  utoa(finish >= first ? finish - first + 1 : 1, v[1]);
-  utoa(bookDays ? bookDays : 1, v[2]);
-  utoa(sessions, v[3]);
-  fmtMinutes(bookSecs / 60 / sessions, v[4]);
-  static const char *const NAMES[5] = {"READING TIME", "DAYS TO FINISH", "DAYS READ", "SESSIONS", "AVG. SESSION"};
-  const int rowH = SMALL.lineH + 6 + UI12B.lineH + 22;
-  for (int i = 0; i < 5; i++) {
-    static const int COL[4] = {0, 35, 72, 100};  // % of the width: the long labels get the room
-    const int c = i % 3, x = pad + inner * COL[c] / 100, y = 336 + rowH * (i / 3);
-    const int colW = inner * (COL[c + 1] - COL[c]) / 100;
-    int track = 2;  // spaced out like the other labels, as far as the column allows
-    while (track > 0 && (tracking = track, textWidth(SMALL, NAMES[i])) > colW - 8) track--;
-    tracking = 0;
-    put(x, y, SMALL, NAMES[i], DSN_ALIGN_LEFT, colW, track);
-    put(x, y + SMALL.lineH + 6, UI12B, v[i], DSN_ALIGN_LEFT, colW, 0);
+    // The perforation's dots, the barcode from the title, and the book's number overall and in its language.
+    for (int i = 0; i < 24; i++) dot(pad + 3 + (inner - 6) * i / 23, perfY);
+    unsigned st = murmur2(title, (unsigned)slen(title)) | 1;
+    int on = 1;
+    for (int x = pad; x < pad + inner; on = !on) {
+      st ^= st << 13; st ^= st >> 17; st ^= st << 5;
+      const int w = imin(imax(1, (int)(st & 3)), pad + inner - x);
+      if (on) box(x, barY, w, 40);
+      x += w;
+    }
+    char text[64], *p = sput(text, "BOOK NO. ");
+    utoa(booksFinished ? booksFinished : 1, p);
+    put(pad, barY + 46, SMALL, text, DSN_ALIGN_LEFT, inner, 2);
+    const char *ln = langName(langCode);
+    if (langFinished && ln) {
+      p = ordinal(langFinished, text);
+      for (char *q = text; q < p; q++) if (*q >= 'a' && *q <= 'z') *q -= 32;
+      p = sput(p, " IN ");
+      sput(p, ln);
+      put(pad, barY + 46, SMALL, text, DSN_ALIGN_RIGHT, inner, 2);
+    }
+    blit(&fc, cx, cy, DSN_BLACK);
+    poolUsed = mark;
   }
-
-  // The perforation's dots, the barcode from the title, and the book's number overall and in its language.
-  const int perfY = 485, barY = 508;
-  for (int i = 0; i < 24; i++) dot(pad + 3 + (inner - 6) * i / 23, perfY);
-  unsigned st = murmur2(title, (unsigned)slen(title)) | 1;
-  int on = 1;
-  for (int x = pad; x < pad + inner; on = !on) {
-    st ^= st << 13; st ^= st >> 17; st ^= st << 5;
-    const int w = imin(imax(1, (int)(st & 3)), pad + inner - x);
-    if (on) box(x, barY, w, 40);
-    x += w;
-  }
-  char line[64], *p = sput(line, "BOOK NO. ");
-  utoa(booksFinished ? booksFinished : 1, p);
-  put(pad, barY + 46, SMALL, line, DSN_ALIGN_LEFT, inner, 2);
-  const char *ln = langName(langCode);
-  if (langFinished && ln) {
-    p = ordinal(langFinished, line);
-    for (char *q = line; q < p; q++) if (*q >= 'a' && *q <= 'z') *q -= 32;
-    p = sput(p, " IN ");
-    sput(p, ln);
-    put(pad, barY + 46, SMALL, line, DSN_ALIGN_RIGHT, inner, 2);
-  }
-  blit(&fc, cx, cy, DSN_BLACK);
-  poolUsed = mark;
 
   // What the canvas can't hold: the cover, the logo, the planes and the notches.
-  const int n = dsn_book_cover(bookPath, slen(bookPath), coverH, cover, sizeof cover);
+  const int n = bookCover(bookPath, &bookThumb, coverH, cover, sizeof cover);
   if (n > 4) {
     const int bw = cover[0] | cover[1] << 8, bh = cover[2] | cover[3] << 8;
     dsn_bitmap(cx + pad, cy + bookY, coverW, coverH, cover + 4, n - 4, bw, bh, DSN_BITMAP_BW, DSN_BITMAP_STRETCH, DSN_BLACK, 0);
@@ -1494,12 +1675,6 @@ static void drawAll(void) {
 // Dessen has no call for Home. Opening an app does close the book, so for Home the app opens
 // itself with a "gohome" file in its folder, and that second run ends at once.
 static int launched;  // by reader.end, not by hand
-static int inDir(char *out, const char *name) {
-  char *q = out;
-  for (int i = 0; i < dirLen; i++) *q++ = dir[i];
-  if (q == out || q[-1] != '/') *q++ = '/';
-  return (int)(sput(q, name) - out);
-}
 static void goHome(void) {
   char p[160];
   if (launched && dsn_fs_write(p, inDir(p, "gohome"), "1", 1) == 0) {
@@ -1569,32 +1744,27 @@ static void backToBook(void) {
 // The newest reader.end (or older firmware's reader.exit) this app was launched for; 0 when there is none or it was not the end.
 static int takeExitEvent(int *sawExit) {
   char p[160];
-  int pl = 0;
-  for (int i = 0; i < dirLen; i++) p[pl++] = dir[i];
-  if (!pl || p[pl - 1] != '/') p[pl++] = '/';
-  const char *name = "app-events.jsonl";
-  for (int i = 0; name[i]; i++) p[pl++] = name[i];
-  p[pl] = 0;
+  const int pl = inDir(p, "app-events.jsonl");
   int n = dsn_fs_read(p, pl, buf, sizeof buf - 1);
   if (n == DSN_ERR_TOO_BIG) { dsn_fs_delete(p, pl); return 0; }
   if (n <= 0) return 0;
   buf[n] = 0;
   int end = 0;
-  for (char *line = buf; *line;) {
-    char *e = line;
+  for (char *ev = buf; *ev;) {
+    char *e = ev;
     while (*e && *e != '\n') e++;
     char save = *e; *e = 0;
     char v[PATH_MAX_LEN];
-    if (jstr(line, "e", v, sizeof v) && (seq(v, "reader.end") || seq(v, "reader.exit"))) {
+    if (jstr(ev, "e", v, sizeof v) && (seq(v, "reader.end") || seq(v, "reader.exit"))) {
       const int atEnd = seq(v, "reader.end");  // reader.end fires on reaching the last page
-      if (jstr(line, "book", v, sizeof v)) {
+      if (jstr(ev, "book", v, sizeof v)) {
         scpy(bookPath, v, PATH_MAX_LEN);
         *sawExit = 1;
-        end = atEnd || (jstr(line, "end_percent", v, sizeof v) && seq(v, "100"));
+        end = atEnd || (jstr(ev, "end_percent", v, sizeof v) && seq(v, "100"));
       }
     }
     *e = save;
-    line = *e ? e + 1 : e;
+    ev = *e ? e + 1 : e;
   }
   dsn_fs_delete(p, pl);
   return end;
@@ -1608,11 +1778,9 @@ int main(void) {
   dsn_device_info di;
   if ((int)dsn_device(&di, sizeof di) > 0) {
     hasTouch = di.has_touch;
+    hasCovers = di.has_psram;
     H -= di.hint_height;  // the firmware's button hints go below
   }
-  static unsigned char maskBuf[90000];
-  scratchMask = maskBuf;
-  scratchCap = (int)sizeof maskBuf;
 
   int sawExit = 0;
   const int goingHome = takeGoHome();
@@ -1640,6 +1808,8 @@ int main(void) {
     lookupBook();
     loadStats(0);
     findNext();
+    findThumb(bookPath, COVER_H, &bookThumb);
+    findThumb(nextPath, BUTTON_H - 14, &nextThumbFile);
   }
   shown[CONTINUE] = nextName[0] != 0;
   shown[HOME] = bookPath[0] != 0;
