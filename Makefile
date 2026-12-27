@@ -2,21 +2,23 @@
 RISCV ?= $(HOME)/.platformio/tools/toolchain-riscv32-esp/bin/riscv32-esp-elf-
 SDK = dessen/sdk
 APPFLAGS = -march=rv32im -mabi=ilp32 -Os -ffreestanding -nostdlib -mno-relax \
-           -fno-tree-loop-distribute-patterns -Wall -I$(SDK) -T $(SDK)/app.ld -Wl,--no-warn-rwx-segments
+           -fno-tree-loop-distribute-patterns -Wall -I$(SDK) -Wl,--no-warn-rwx-segments
 comma = ,
 PLUGINS = $(notdir $(wildcard plugins/*))
 # App memory per plugin, when it needs more than the SDK's 64 KB (PSRAM boards allow up to 4 MB;
 # Flashcards has its own in .cargo/config.toml).
 APP_MEM_home = 262144
-# Ticket fits the X3 and X4 (64 KB for code, data and stack): shared register saving makes its code smaller.
-APP_FLAGS_ticket = -msave-restore
+# Ticket runs on the X3 and X4 too, where the memory must be free in one piece: its own linker script
+# shares it between loading and drawing, and shared register saving makes the code smaller.
+APP_LD_ticket = plugins/ticket/ticket.ld
+APP_FLAGS_ticket = -msave-restore -Wl,--defsym=APP_STACK=4864 -Wl,--defsym=LATE=14848
 CARGO ?= cargo
 
 all: $(PLUGINS:%=dist/%/app.bin)
 
 dist/%/app.bin: plugins/%/*.c plugins/%/*.h plugins/%/*.json plugins/%/README.md $(SDK)/crt0.S $(SDK)/rt.c $(SDK)/app.ld
 	@mkdir -p build dist/$*
-	$(RISCV)gcc $(APPFLAGS) $(if $(APP_MEM_$*),-Wl$(comma)--defsym=APP_MEM=$(APP_MEM_$*)) $(SDK)/crt0.S $(SDK)/rt.c plugins/$*/$*.c $(if $(APP_FLAGS_$*),$(APP_FLAGS_$*) -lgcc) -o build/$*.elf
+	$(RISCV)gcc $(APPFLAGS) -T $(or $(APP_LD_$*),$(SDK)/app.ld) $(if $(APP_MEM_$*),-Wl$(comma)--defsym=APP_MEM=$(APP_MEM_$*)) $(SDK)/crt0.S $(SDK)/rt.c plugins/$*/$*.c $(if $(APP_FLAGS_$*),$(APP_FLAGS_$*) -lgcc) -o build/$*.elf
 	$(RISCV)objcopy -O binary build/$*.elf $@
 	cp plugins/$*/*.json plugins/$*/README.md dist/$*/
 	if [ $* = ticket ]; then python3 tools/pack_ticket.py plugins/ticket dist/ticket; cp plugins/ticket/fonts/LICENSE.txt dist/ticket/; fi
@@ -32,6 +34,8 @@ dist/%/app.bin: plugins/%/Cargo.toml plugins/%/.cargo/config.toml plugins/%/src/
 	cp plugins/$*/app.json dist/$*/manifest.json
 	cp plugins/$*/device.json plugins/$*/README.md dist/$*/
 	$(RISCV)objcopy -O binary build/rust/riscv32im-unknown-none-elf/release/$* $@
+
+dist/ticket/app.bin: plugins/ticket/ticket.ld tools/pack_ticket.py
 
 # Ticket's screen tests: `dsn` is the Dessen CLI, https://github.com/Free-Ink/dessen-cli.
 # After a wanted change of the screens: make test DSN_TEST=--update, and look at the pictures.

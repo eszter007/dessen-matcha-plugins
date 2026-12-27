@@ -86,8 +86,9 @@ python3 tools/matcha_fonts.py ../matcha-reader plugins/ticket/fonts \
 python3 tools/make_stamps.py ../matcha-reader plugins/ticket
 ```
 
-`make` packs them with `tools/pack_ticket.py` into `fonts.bin` and `stamps.bin`. Ticket reads them in
-small parts and draws in bands, so it fits the 64 KB of the X3 and X4.
+`make` packs them with `tools/pack_ticket.py` into `fonts.bin` and `stamps.bin`. The X3 and X4 must
+have an app's memory free in one piece, so Ticket asks for only 46 KB: `plugins/ticket/ticket.ld`
+puts the listings it reads at the start where its drawing code goes later.
 
 The Flashcards plugin's data is generated the same way (sources: a matcha-reader checkout and
 the Noto CJK fonts from [notofonts/noto-cjk](https://github.com/notofonts/noto-cjk)):
