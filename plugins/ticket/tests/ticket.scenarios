@@ -1,0 +1,19 @@
+# Ticket's screens. Run with `make test`, which puts the app's fonts and stamps in build/tests/ticket.
+app = ticket
+board = both
+sizes = 480x800 800x480 552x768 1448x1072
+
+# The book in fixtures/<language> was just finished: the reading pass, then the torn ticket.
+walk pass-en fs=../../../build/tests/ticket,fixtures/en covers :
+walk pass-ja fs=../../../build/tests/ticket,fixtures/ja covers :
+walk pass-zh fs=../../../build/tests/ticket,fixtures/zh covers :
+walk pass-no-cover fs=../../../build/tests/ticket,fixtures/zh :
+walk torn-en fs=../../../build/tests/ticket,fixtures/en,fixtures/torn covers :
+walk torn-ja fs=../../../build/tests/ticket,fixtures/ja,fixtures/torn covers :
+walk torn-zh fs=../../../build/tests/ticket,fixtures/zh,fixtures/torn covers :
+walk torn-no-cover fs=../../../build/tests/ticket,fixtures/zh,fixtures/torn :
+
+# Opened from Plugins before any book was finished.
+walk no-book fs=../../../build/tests/ticket :
+walk settings fs=../../../build/tests/ticket : c
+walk settings-changed fs=../../../build/tests/ticket : c c

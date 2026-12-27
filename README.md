@@ -59,6 +59,8 @@ cd dessen-matcha-plugins
 make
 ```
 
+`make test` runs Ticket's screen tests. It needs [`dsn`](https://github.com/Free-Ink/dessen-cli), the Dessen CLI.
+
 Needs a RISC-V GCC; the one PlatformIO installs for ESP32-C3/S3 is used by
 default (`RISCV=` to point elsewhere). Output goes to `dist/<plugin>/`.
 

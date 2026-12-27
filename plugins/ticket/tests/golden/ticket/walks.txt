@@ -1,0 +1,11 @@
+pass-en pass-en waiting
+pass-ja pass-ja waiting
+pass-zh pass-zh waiting
+pass-no-cover pass-no-cover waiting
+torn-en torn-en waiting
+torn-ja torn-ja waiting
+torn-zh torn-zh waiting
+torn-no-cover torn-no-cover waiting
+no-book no-book waiting
+settings settings waiting
+settings-changed settings-changed waiting

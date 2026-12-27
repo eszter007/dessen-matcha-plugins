@@ -638,7 +638,7 @@ static void findNext(void) {
 // The device runs apps in an interpreter at a few million instructions a second, so everything
 // here works on whole words, never pixel by pixel over a whole piece.
 typedef struct { unsigned *b; int w, h, stride; } Canvas;  // stride in words
-static unsigned pool[200000];  // canvases, freed after each piece
+static unsigned pool[65536];  // canvases, freed after each piece; the widest cover on a 1448 px screen needs about 50000
 static int poolUsed;           // in words
 static void wclear(unsigned *p, int n) { while (n-- > 0) *p++ = 0; }
 static int canvasNew(Canvas *c, int w, int h) {

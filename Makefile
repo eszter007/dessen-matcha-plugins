@@ -6,7 +6,8 @@ APPFLAGS = -march=rv32im -mabi=ilp32 -Os -ffreestanding -nostdlib -mno-relax \
 comma = ,
 PLUGINS = $(notdir $(wildcard plugins/*))
 # App memory per plugin, when it needs more than the SDK's 64 KB (PSRAM boards allow up to 4 MB).
-APP_MEM_ticket = 1572864
+# Ticket: not above 1 MB, the most `dsn test` gives an app.
+APP_MEM_ticket = 1048576
 APP_MEM_home = 262144
 APP_MEM_flashcards = 2621440
 CARGO ?= cargo
@@ -32,7 +33,13 @@ dist/%/app.bin: plugins/%/Cargo.toml plugins/%/src/*.rs plugins/%/*.json plugins
 	cp plugins/$*/*.json plugins/$*/README.md dist/$*/
 	for d in fonts stamps hyph i18n; do if [ -d plugins/$*/$$d ]; then rm -rf dist/$*/$$d && cp -R plugins/$*/$$d dist/$*/; fi; done
 
+# Ticket's screen tests: `dsn` is the Dessen CLI, https://github.com/Free-Ink/dessen-cli.
+# After a wanted change of the screens: make test DSN_TEST=--update, and look at the pictures.
+test: dist/ticket/app.bin
+	rm -rf build/tests/ticket && mkdir -p build/tests/ticket && cp -R dist/ticket build/tests/ticket/app
+	dsn test --app build/tests $(DSN_TEST) dist/ticket/app.bin plugins/ticket/tests/ticket.scenarios
+
 clean:
 	rm -rf build dist
 
-.PHONY: all clean
+.PHONY: all test clean
