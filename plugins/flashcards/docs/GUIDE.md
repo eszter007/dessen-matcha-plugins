@@ -58,8 +58,10 @@ matcha-reader's built-in Home in the Cover Grid theme).
 3. Connect the e-reader with USB file transfer. On it, open `plugins`, then `flashcards`.
 4. Only when you update from version 0.1: delete these three folders there: `fonts`, `hyph` and `i18n`. They
    are old files of the app. Delete nothing else.
-5. Paste. Click **Replace** for all files. This also brings the new `fonts` folder.
+5. Paste. Click **Replace** for all files. This only replaces the files of the app. **Your decks, settings and progress are not deleted.**
 6. Eject the e-reader and restart it.
+
+**Worried?** Make a backup first: copy the `flashcards` folder from the e-reader to your computer before step 4. If something goes wrong, copy it back.
 
 **Why only the content, and not the whole folder?** The app saves your decks, settings and progress in the same `flashcards` folder on the card. If you replace the whole folder, a Mac deletes the old one first, and your data with it. If you copy only the content, just the app's own files are replaced and your data stays.
 
