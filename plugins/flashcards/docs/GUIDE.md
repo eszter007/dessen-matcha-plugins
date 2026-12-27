@@ -53,12 +53,11 @@ matcha-reader's built-in Home in the Cover Grid theme).
 
 **To update:**
 
-1. Turn on USB file transfer on the e-reader and connect it to your computer, or put its SD card into the computer.
-2. Download the zip of the newest [release](https://github.com/eszter007/dessen-matcha-plugins/releases) and unzip it. You get a folder named `flashcards`.
-3. Open that folder. Select everything in it (Mac: Cmd+A, Windows: Ctrl+A) and copy it (Cmd+C or Ctrl+C).
-4. On the SD card, open the folder `plugins`, then the folder `flashcards`. You now see `app.bin` and many other files.
-5. Paste (Cmd+V or Ctrl+V). When the computer asks, choose **Replace** for all files.
-6. Wait until copying is finished, eject the card and restart the e-reader.
+1. Download the zip of the newest [release](https://github.com/eszter007/dessen-matcha-plugins/releases) and unzip it.
+2. Open the new `flashcards` folder. Select everything in it and copy it.
+3. Connect the e-reader with USB file transfer. On it, open `plugins`, then `flashcards`.
+4. Paste. Click **Replace** for all files.
+5. Eject the e-reader and restart it.
 
 **Why only the content, and not the whole folder?** The app saves your decks, settings and progress in the same `flashcards` folder on the card. If you replace the whole folder, a Mac deletes the old one first, and your data with it. If you copy only the content, just the app's own files are replaced and your data stays.
 
@@ -68,6 +67,9 @@ matcha-reader's built-in Home in the Cover Grid theme).
 - `i18n`
 
 You do not have to delete them, they only take up space. Do not delete anything else there: files such as `config.json` (your settings) and those ending in `.state` (your progress) are yours.
+
+Pictures that version 0.1 left out do not come back by themselves. A card gets its pictures again after you
+edit it in Anki and sync.
 
 Without the [Insights](../../insights/docs/GUIDE.md) app, the Insights tab opens matcha-reader's own
 Insights. Versions of matcha-reader that cannot do that show no tab bar in Flashcards until the Insights
