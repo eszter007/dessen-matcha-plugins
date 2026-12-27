@@ -10,9 +10,10 @@ use serde_json::{json, Value};
 
 const FIELDS: [&str; 9] = ["Word", "Reading", "Sentence", "Definition", "Book", "Author", "Date", "Dictionary", "Furigana"];
 const BATCH: usize = 5; // notes per request: a mined row holds a whole definition
-const MINED_FRONT: &str = "<div class=\"sentence\">{{Sentence}}</div>\n<div class=\"book\">{{Book}}</div>";
-const MINED_BACK: &str = "<div class=\"word\">{{#Furigana}}{{furigana:Furigana}}{{/Furigana}}{{^Furigana}}{{Word}}{{/Furigana}}</div>\n<div class=\"reading\">{{Reading}}</div>\n<hr>\n<div class=\"def\">{{Definition}}</div>\n<hr>\n<div class=\"sentence small\">{{Sentence}}</div>\n<div class=\"book\">{{Book}}</div>";
-const MINED_CSS: &str = "";
+// The spine card for Anki itself; the device draws its own (spine.rs) from the note's fields.
+const MINED_FRONT: &str = include_str!("../anki/front.html");
+const MINED_BACK: &str = include_str!("../anki/back.html");
+const MINED_CSS: &str = include_str!("../anki/style.css");
 
 /// A field without control characters other than tab and newline (matcha's minedField).
 fn field(v: &str) -> String { v.chars().filter(|&c| c as u32 >= 0x20 || c == '\n' || c == '\t').collect() }
