@@ -48,6 +48,19 @@ they come from the [Insights](../../insights/docs/GUIDE.md) plugin, so install t
 On a board without PSRAM (X3, X4) a book has its cover on the ticket if the firmware has already
 made one, for example for the Home screen.
 
+**To update:**
+
+1. Open the new `ticket` folder on your computer. Select everything in it and copy it.
+2. On the SD card, open `plugins`, then `ticket`.
+3. Only when you update from version 0.1: delete the folders `fonts` and `stamps` there. Ticket does not
+   use them any more.
+4. Paste, and choose **Replace** for all files. Always copy all files: `app.bin`, `fonts.bin` and `stamps.bin`
+   belong together.
+5. Restart the device.
+
+Your reading history is not in this folder, so an update does not change it. The file `theme` is the
+ticket style you chose.
+
 Text is drawn with matcha's own fonts, so it turns with the ticket as in matcha; the stamps are
 pre-turned (`tools/make_stamps.py`). Lookups and saved sentences are not on the
 ticket, with either firmware.
