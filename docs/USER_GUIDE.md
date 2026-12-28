@@ -19,7 +19,7 @@ used together.
 | [Flashcards](#flashcards) | Reviews Anki decks, Migaku decks or a word list; each works on its own | Boards with PSRAM |
 | [Ticket](#ticket) | Shows a ticket when you finish a book | Every board |
 
-The X3 and X4 have no PSRAM: only Insights and Ticket run there. The other apps appear in the plugin list, but do not open.
+The X3 and X4 have no PSRAM: only Insights and Ticket run there, both from version 0.1.1. The other apps appear in the plugin list, but do not open.
 
 ## Install
 
@@ -181,6 +181,7 @@ numbers come from its own reading history. In CrossPoint they come from Insights
 |---|---|
 | **Plugins** is not on the Home screen | Turn plugins on (see [Install](#install)) |
 | An app closes again right after you open it | It needs PSRAM, or the firmware is older than Dessen 0.2 |
+| Insights or Ticket does not open on an X3 or X4 | Update it to version 0.1.1. If you have it, restart the device and open the app before a book |
 | Insights stays empty | Restart after installing, set the clock, then read for a few minutes |
 | No ticket at the end of a book | Turn past the last page. Restart once after installing |
 | Flashcards does not connect | Use **Test Connection**. The device and the server must be in the same network, unless the server is on the internet |

@@ -9,7 +9,17 @@
 // (events.jsonl from the old always-failing-request setup is read too). The firmware drops a queue past 4 KB (about a dozen sessions), so the
 // app should be opened now and then. A book's language and title come from the
 // reader's own cache, /.crosspoint/epub_<std::hash(path)>_<size>_<date>/book.bin.
+//
+// A board without PSRAM has to find the app's memory in one piece, so loading and drawing share some
+// (insights.ld): while loading, `work` lies where the DRAW code goes; main() then reads that code
+// back from app.bin.
 #include "dessen.h"
+
+// DRAW: drawing code and its constants, not in memory while the reading data is loaded. ONCE: runs
+// first, then its place is used. Code without a mark is always there.
+#define DRAW __attribute__((section(".draw")))
+#define ONCE __attribute__((section(".once")))
+#define DRAWN __attribute__((section(".drawdata")))
 #include "icons.h"
 #include "tabicons.h"
 #include "../../common/tabapps.h"
@@ -39,7 +49,13 @@ typedef struct {
   char path[PATH_MAX_LEN];
 } Book;
 
-static Day days[MAX_DAYS];
+// While loading: the lists, files and saves below, one at a time. The days stay at its end. WORK, its
+// size, is set in the Makefile.
+extern char __draw_start[], __draw_end[];
+#define work __draw_start
+#define SCRATCH (WORK - (int)(MAX_DAYS * sizeof(Day)))  // the part before the days
+#define days ((Day *)(work + SCRATCH))
+#define DRAW_BYTES (int)(__draw_end - __draw_start)
 static int nDays;
 static Book books[MAX_BOOKS];
 static int nBooks;
@@ -50,8 +66,7 @@ static unsigned today;  // local day number, 0 when the clock is unset
 
 static char dir[128];
 static int dirLen;
-static char evbuf[4700];
-static char scratch[22000];  // stats.db load/save and book.bin reads, one at a time
+static int noSave;  // stats.db or a queue could not be read whole: leave the files as they are
 
 // ---------------------------------------------------------------- helpers
 static int slen(const char *s) { int n = 0; while (s[n]) n++; return n; }
@@ -79,17 +94,17 @@ static int mkpath(char *out, const char *name) {
   out[n] = 0;
   return n;
 }
-static void text(int x, int y, int w, int font, int align, int flags, const char *s) {
+DRAW static void text(int x, int y, int w, int font, int align, int flags, const char *s) {
   dsn_text_box(x, y, w, dsn_line_height(font), s, slen(s), font, align, 1, flags);
 }
-static int textW(const char *s, int font, int flags) { return (int)(dsn_measure_text(s, slen(s), font, flags) >> 16); }
-static void icon(int x, int y, const unsigned char *bmp, int size, int len) {
+DRAW static int textW(const char *s, int font, int flags) { return (int)(dsn_measure_text(s, slen(s), font, flags) >> 16); }
+DRAW static void icon(int x, int y, const unsigned char *bmp, int size, int len) {
   dsn_bitmap(x, y, size, size, bmp, len, size, size, DSN_BITMAP_MASK, DSN_BITMAP_CENTER, DSN_BLACK, 0);
 }
 #define ICON(x, y, name) icon(x, y, name, name##_SZ, (int)sizeof name)
 
 // "1h 20m", "45m", "2h"
-static char *fmtDur(unsigned secs, char *p) {
+DRAW static char *fmtDur(unsigned secs, char *p) {
   unsigned m = secs / 60, h = m / 60;
   m %= 60;
   if (h) { p = utoa(h, p); *p++ = 'h'; if (m) *p++ = ' '; }
@@ -105,7 +120,7 @@ static unsigned daysFromCivil(int y, int m, int d) {
   const int doy = (153 * (m + (m > 2 ? -3 : 9)) + 2) / 5 + d - 1;
   return (unsigned)(era * 146097 + yoe * 365 + yoe / 4 - yoe / 100 + doy - 719468);
 }
-static void civilFromDays(unsigned z, int *y, int *m, int *d) {
+DRAW static void civilFromDays(unsigned z, int *y, int *m, int *d) {
   int zz = (int)z + 719468;
   const int era = zz / 146097, doe = zz - era * 146097;
   const int yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365;
@@ -115,18 +130,18 @@ static void civilFromDays(unsigned z, int *y, int *m, int *d) {
   *m = mp + (mp < 10 ? 3 : -9);
   *y = yoe + era * 400 + (*m <= 2);
 }
-static int daysInMonth(int y, int m) {
+DRAW static int daysInMonth(int y, int m) {
   static const unsigned char dm[12] = {31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31};
   if (m == 2 && ((y % 4 == 0 && y % 100 != 0) || y % 400 == 0)) return 29;
   return dm[m - 1];
 }
-static int isoDow(unsigned day) { return (int)((day + 3) % 7); }  // Mon=0; 1970-01-01 was a Thursday
+DRAW static int isoDow(unsigned day) { return (int)((day + 3) % 7); }  // Mon=0; 1970-01-01 was a Thursday
 
 static const char *const DAY_LABELS[7] = {"Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"};
 static const char *const MONTHS[12] = {"January", "February", "March", "April", "May", "June",
                                        "July", "August", "September", "October", "November", "December"};
 // "5 Nov 2026"
-static char *fmtDate(unsigned day, char *p) {
+DRAW static char *fmtDate(unsigned day, char *p) {
   int y, m, d;
   civilFromDays(day, &y, &m, &d);
   p = utoa((unsigned)d, p); *p++ = ' ';
@@ -153,8 +168,8 @@ static void normLang(const char *in, int n, char *out) {
   }
   out[k] = 0;
 }
-static const char *langName(const char *code, char *buf) {
-  static const char *const names[][2] = {
+DRAW static const char *langName(const char *code, char *buf) {
+  DRAWN static const char *const names[][2] = {
       {"en", "English"}, {"de", "Deutsch"}, {"fr", "Français"}, {"es", "Español"}, {"it", "Italiano"},
       {"pt", "Português"}, {"nl", "Nederlands"}, {"hu", "Magyar"}, {"pl", "Polski"}, {"cs", "Čeština"},
       {"sv", "Svenska"}, {"da", "Dansk"}, {"fi", "Suomi"}, {"no", "Norsk"}, {"nb", "Norsk"},
@@ -197,9 +212,72 @@ static void utf8cpy(char *d, const char *s, unsigned n, int cap) {
   d[k] = 0;
 }
 
-// The start of scratch keeps the list of cache folders from one lookup to the next; the end takes book.bin.
-#define BOOK_HEAD 1400
-static int cachesListed;  // 0 once scratch was used for something else
+// A file read line by line through a buffer. An event is 512 bytes at most.
+static struct { char path[160]; int pathLen; char *buf; int cap, len, pos; unsigned at; int skip; } rd;
+static void openLines(const char *name, char *buf, int cap) {
+  rd.pathLen = mkpath(rd.path, name);
+  rd.buf = buf; rd.cap = cap - 1;
+  rd.at = 0; rd.len = rd.pos = rd.skip = 0;
+}
+// The buffer was used for something else: the next line comes from the file again.
+static void rereadLines(void) { rd.at += (unsigned)rd.pos; rd.len = rd.pos = 0; }
+// The next line, or 0 at the end of the file or when it cannot be read (noSave). A NUL ends a line
+// too; of a line longer than the buffer only the start comes.
+static char *nextLine(void) {
+  for (;;) {
+    char *const line = rd.buf + rd.pos;
+    int i = rd.pos;
+    while (i < rd.len && rd.buf[i] && rd.buf[i] != '\n') i++;
+    const int skipped = rd.skip;
+    if (i < rd.len) {
+      rd.buf[i] = 0;
+      rd.pos = i + 1;
+      rd.skip = 0;
+      if (skipped) continue;
+      return line;
+    }
+    const int rest = rd.len - rd.pos;
+    if (rest == rd.cap) {
+      rd.buf[rest] = 0;
+      rd.pos = rd.len;
+      rd.skip = 1;
+      if (skipped) continue;
+      return line;
+    }
+    for (int k = 0; k < rest; k++) rd.buf[k] = line[k];
+    rd.at += (unsigned)rd.pos;
+    rd.pos = 0; rd.len = rest;
+    const int n = dsn_fs_read_at(rd.path, rd.pathLen, rd.at + (unsigned)rest, rd.buf + rest, rd.cap - rest);
+    if (n < 0) { noSave = 1; return 0; }
+    rd.len += n;
+    if (n) continue;
+    if (!rest || skipped) return 0;
+    rd.buf[rest] = 0;
+    rd.pos = rest;
+    return rd.buf;
+  }
+}
+// Whether the app's folder has the file, 1 also when that cannot be told.
+ONCE static int hasFile(const char *name) {
+  const int n = dsn_fs_list(dir, dirLen, work, DRAW_BYTES - 1);
+  if (n < 0) return 1;
+  work[n] = 0;
+  for (const char *e = work; *e;) {
+    const char *k = name;
+    while (*k && *k == *e) k++, e++;
+    if (!*k && (!*e || *e == '\n')) return 1;
+    while (*e && *e != '\n') e++;
+    if (*e) e++;
+  }
+  return 0;
+}
+
+// The start of work keeps the list of cache folders from one lookup to the next; HEAD, after it, takes
+// book.bin, or the lines of a queue.
+#define HEAD_BYTES 1400
+#define LIST_BYTES (SCRATCH - HEAD_BYTES)
+#define HEAD (work + LIST_BYTES)
+static int cachesListed;  // 0 once the list was overwritten
 
 // The book's cache folder: epub_<hash of its path>, on matcha followed by _<size>_<date>. The newest
 // counts: a replaced file leaves its old folder behind. 0 when the list did not fit.
@@ -207,13 +285,13 @@ static int cacheDir(const char *path, char *out) {
   char *const at = sput(out, "/.crosspoint/");
   const int len = (int)(utoa(murmur2(path, (unsigned)slen(path)), sput(at, "epub_")) - at);
   if (!cachesListed) {
-    const int n = dsn_fs_list("/.crosspoint", 12, scratch, sizeof scratch - BOOK_HEAD - 1);
+    const int n = dsn_fs_list("/.crosspoint", 12, work, LIST_BYTES - 1);
     if (n == DSN_ERR_TOO_BIG) return 0;
-    scratch[n > 0 ? n : 0] = 0;
+    work[n > 0 ? n : 0] = 0;
     cachesListed = 1;
   }
   unsigned newest = 0;
-  for (const char *e = scratch; *e;) {
+  for (const char *e = work; *e;) {
     int k = 0;
     while (k < len && e[k] == at[k]) k++;
     if (k == len && e[k] == '_') {
@@ -239,10 +317,11 @@ static int cacheDir(const char *path, char *out) {
 // Fills the book's language and title; leaves lang 255 when there are too many cache folders to list.
 static void lookupBook(Book *b) {
   char p[96];
-  char *const head = scratch + sizeof scratch - BOOK_HEAD;
+  char *const head = HEAD;
   if (!cacheDir(b->path, p)) return;
   sput(p + slen(p), "/book.bin");
-  const int n = dsn_fs_read_at(p, slen(p), 0, head, BOOK_HEAD);
+  rereadLines();
+  const int n = dsn_fs_read_at(p, slen(p), 0, head, HEAD_BYTES);
   b->lang = (unsigned char)langIndex("");
   if (n < 9) return;
   unsigned off = 9;
@@ -262,7 +341,7 @@ static int bookLang(Book *b) {
   return b->lang == 255 ? langIndex("") : b->lang;
 }
 // File name without folder and extension, for books without a cached title.
-static const char *bookTitle(const Book *b, char *buf) {
+DRAW static const char *bookTitle(const Book *b, char *buf) {
   if (b->title[0]) return b->title;
   const char *n = b->path;
   for (const char *c = b->path; *c; c++) if (*c == '/' && c[1]) n = c + 1;
@@ -324,7 +403,7 @@ static void bookAddDay(Book *b, unsigned d) {
 //   D day lang secs            reading per local day and language
 //   B secs end_bp lang sessions first finish ndays d1,d2,...<TAB>title<TAB>path
 // lang 255 = not looked up yet. Older "B secs end_bp lang path" lines still load.
-static void readField(const char **s, char *out, int cap, char stop) {
+ONCE static void readField(const char **s, char *out, int cap, char stop) {
   int i = 0;
   while (**s && **s != '\n' && **s != stop) {
     if (i < cap - 1) out[i++] = **s;
@@ -332,28 +411,24 @@ static void readField(const char **s, char *out, int cap, char stop) {
   }
   out[i] = 0;
 }
-static void loadDb(void) {
-  char p[160]; int pl = mkpath(p, "stats.db");
-  int n = dsn_fs_read(p, pl, scratch, sizeof scratch - 1);
-  if (n <= 0) return;
-  scratch[n] = 0;
-  const char *s = scratch;
-  while (*s) {
-    char k = *s++;
+ONCE static void loadDb(void) {
+  openLines("stats.db", work, DRAW_BYTES);
+  for (const char *s; (s = nextLine()) != 0;) {
+    const char k = *s;
+    if (k) s++;
     if (k == 'L' && nLangs < MAX_LANGS) {
       if (*s == ' ') s++;
-      readField(&s, langs[nLangs++], 8, '\n');
+      readField(&s, langs[nLangs++], 8, 0);
     } else if (k == 'D' && nDays < MAX_DAYS) {
-      days[nDays].day = (unsigned short)parseu(&s); days[nDays].lang = (unsigned char)parseu(&s);
-      days[nDays].secs = parseu(&s); nDays++;
+      Day *d = &days[nDays++];
+      d->day = (unsigned short)parseu(&s); d->lang = (unsigned char)parseu(&s); d->secs = parseu(&s);
     } else if (k == 'B' && nBooks < MAX_BOOKS) {
       Book *b = &books[nBooks++];
       clearBook(b);
       b->secs = parseu(&s); b->end_bp = parseu(&s); b->lang = (unsigned char)parseu(&s);
       const char *e = s;
-      int tabbed = 0;
-      while (*e && *e != '\n') if (*e++ == '\t') { tabbed = 1; break; }
-      if (tabbed) {
+      while (*e && *e != '\t') e++;
+      if (*e) {
         b->sessions = (unsigned short)parseu(&s); b->first = (unsigned short)parseu(&s);
         b->finish = (unsigned short)parseu(&s); b->ndays = (unsigned short)parseu(&s);
         while (*s == ' ') s++;
@@ -369,21 +444,31 @@ static void loadDb(void) {
         b->sessions = 1;
         if (*s == ' ') s++;
       }
-      readField(&s, b->path, PATH_MAX_LEN, '\n');
+      readField(&s, b->path, PATH_MAX_LEN, 0);
     }
-    while (*s && *s != '\n') s++;
-    if (*s) s++;
   }
+  if (noSave && !rd.at && !rd.len && !hasFile("stats.db")) noSave = 0;  // the first start
 }
+
+// The longest lines saveDb can write.
+#define L_LINE (2 + 7 + 1)
+#define D_LINE (2 + 5 + 1 + 3 + 1 + 10 + 1)
+#define B_LINE (2 + 2 * 11 + 4 + 4 * 6 + BOOK_DAYS * 6 - 1 + 1 + TITLE_MAX - 1 + 1 + PATH_MAX_LEN - 1 + 1)
+_Static_assert(MAX_LANGS * L_LINE + MAX_DAYS * D_LINE < SCRATCH, "saveDb would write over days it has not saved yet");
+_Static_assert(MAX_LANGS * L_LINE + MAX_DAYS * D_LINE + MAX_BOOKS * B_LINE < WORK, "stats.db does not fit in work");
+// dsn_fs_write takes the whole file in one piece. The books' lines may go over the days, whose own
+// lines are written by then; the days are read back from those.
 static int saveDb(void) {
+  if (noSave) return -1;
   cachesListed = 0;
-  char *p = scratch, *end = scratch + sizeof scratch - 256;
+  char *p = work;
   for (int i = 0; i < nLangs; i++) { *p++ = 'L'; *p++ = ' '; p = sput(p, langs[i]); *p++ = '\n'; }
-  for (int i = 0; i < nDays && p < end; i++) {
+  const char *back = p;
+  for (int i = 0; i < nDays; i++) {
     p = sput(p, "D "); p = utoa(days[i].day, p); *p++ = ' '; p = utoa(days[i].lang, p);
     *p++ = ' '; p = utoa(days[i].secs, p); *p++ = '\n';
   }
-  for (int i = 0; i < nBooks && p < end; i++) {
+  for (int i = 0; i < nBooks; i++) {
     const Book *b = &books[i];
     p = sput(p, "B "); p = utoa(b->secs, p); *p++ = ' '; p = utoa(b->end_bp, p); *p++ = ' ';
     p = utoa(b->lang, p); *p++ = ' '; p = utoa(b->sessions, p); *p++ = ' '; p = utoa(b->first, p); *p++ = ' ';
@@ -391,8 +476,16 @@ static int saveDb(void) {
     for (int j = 0; j < b->nd; j++) { if (j) *p++ = ','; p = utoa(b->bdays[j], p); }
     *p++ = '\t'; p = sput(p, b->title); *p++ = '\t'; p = sput(p, b->path); *p++ = '\n';
   }
-  char path[160]; int pl = mkpath(path, "stats.db");
-  return dsn_fs_write(path, pl, scratch, (int)(p - scratch));
+  char path[160]; const int pl = mkpath(path, "stats.db"), len = (int)(p - work);
+  // A second try, as a failed write leaves a cut-off file.
+  if (dsn_fs_write(path, pl, work, len) && dsn_fs_write(path, pl, work, len)) noSave = 1;
+  for (int i = 0; i < nDays; i++) {
+    back += 2;
+    const unsigned day = parseu(&back), lang = parseu(&back), secs = parseu(&back);
+    back++;
+    days[i] = (Day){(unsigned short)day, (unsigned char)lang, secs};
+  }
+  return noSave;
 }
 
 // Looks up the books that have no language or title yet. Reading time saved without a language moves to
@@ -489,23 +582,21 @@ static void addSession(Book *b, unsigned start, unsigned secs, unsigned endbp) {
 }
 
 static void ingestFile(const char *name) {
-  char p[160]; int pl = mkpath(p, name);
-  int n = dsn_fs_read(p, pl, evbuf, sizeof evbuf - 1);
-  if (n <= 0) return;
-  evbuf[n] = 0;
-  char *line = evbuf;
-  while (*line) {
-    char *e = line;
-    while (*e && *e != '\n') e++;
-    char save = *e; *e = 0;
+  // Most of the time there is no queue. That is no reason not to save.
+  char p[160]; const int pl = mkpath(p, name);
+  char one[1];
+  if (dsn_fs_read_at(p, pl, 0, one, 1) <= 0) return;
+  openLines(name, HEAD, HEAD_BYTES);
+  // bookLang can overwrite the line, so what it holds is taken out first.
+  for (const char *line; (line = nextLine()) != 0;) {
     char ev[24], v[PATH_MAX_LEN];
     if (jstr(line, "e", ev, sizeof ev) && seq(ev, "reader.exit")) {
       // Leaving a book read past its last page finishes it, though the session's own progress
       // stops where that page starts (78% in a three-page book).
       if (jstr(line, "end_percent", v, sizeof v) && seq(v, "100") && jstr(line, "book", v, sizeof v)) {
+        const unsigned ts = jnum(line, "ts");
         Book *b = bookAt(v);
         bookLang(b);
-        const unsigned ts = jnum(line, "ts");
         if (!b->finish) b->finish = (unsigned short)(ts > 1600000000u ? (unsigned)((int)ts + tzOffset) / 86400u : today);
         if (b->end_bp < 10000) b->end_bp = 10000;
       }
@@ -517,8 +608,6 @@ static void ingestFile(const char *name) {
       if (jstr(line, "end_progress_bp", v, sizeof v)) { q = v; endbp = parseu(&q); }
       if (start && dur && jstr(line, "book", v, sizeof v)) addSession(bookAt(v), start, dur, endbp);
     }
-    *e = save;
-    line = *e ? e + 1 : e;
   }
   if (saveDb() == 0) dsn_fs_delete(p, pl);
 }
@@ -532,60 +621,56 @@ static void ingest(void) {
 static int tabLang[MAX_LANGS + 1];  // -1 = All
 static int nTabs, tab;
 
-static int readOn(unsigned d, int lang) {
+DRAW static int readOn(unsigned d, int lang) {
   for (int i = 0; i < nDays; i++)
     if (days[i].day == d && days[i].secs && (lang < 0 || days[i].lang == lang)) return 1;
   return 0;
 }
-static unsigned totalSecs(int lang) {
+DRAW static unsigned totalSecs(int lang) {
   unsigned s = 0;
   for (int i = 0; i < nDays; i++) if (lang < 0 || days[i].lang == lang) s += days[i].secs;
   return s;
 }
-static int daysRead(int lang) {
-  int c = 0;
-  for (int i = 0; i < nDays; i++) {
-    if (!days[i].secs || (lang >= 0 && days[i].lang != lang)) continue;
-    int dup = 0;
-    if (lang < 0) for (int j = 0; j < i; j++) if (days[j].day == days[i].day && days[j].secs) { dup = 1; break; }
-    c += !dup;
-  }
+DRAW static int counts(const Day *d, int lang) { return d->secs && (lang < 0 || d->lang == lang); }
+DRAW static int daysRead(int lang) {
+  int c = 0, last = -1;
+  for (int i = 0; i < nDays; i++) if (counts(&days[i], lang) && days[i].day != last) { last = days[i].day; c++; }
   return c;
 }
-static int streakNow(int lang) {
+DRAW static int streakNow(int lang) {
   if (!today) return 0;
   unsigned d = readOn(today, lang) ? today : today - 1;
   int c = 0;
-  while (readOn(d, lang)) { c++; d--; }
+  for (int i = nDays - 1; i >= 0; i--) if (days[i].day == d && counts(&days[i], lang)) { c++; d--; }
   return c;
 }
-static int longestStreak(int lang) {
-  int best = 0;
+DRAW static int longestStreak(int lang) {
+  int best = 0, run = 0, last = -2;
   for (int i = 0; i < nDays; i++) {
-    if (!days[i].secs || (lang >= 0 && days[i].lang != lang) || readOn(days[i].day - 1, lang)) continue;
-    int run = 0;
-    while (readOn(days[i].day + run, lang)) run++;
+    if (!counts(&days[i], lang) || days[i].day == last) continue;
+    run = days[i].day == last + 1 ? run + 1 : 1;
+    last = days[i].day;
     if (run > best) best = run;
   }
   return best;
 }
-static int inLang(const Book *b, int lang) { return lang < 0 || b->lang == lang || (b->lang == 255 && !langs[lang][0]); }
-static int booksFinished(int lang) {
+DRAW static int inLang(const Book *b, int lang) { return lang < 0 || b->lang == lang || (b->lang == 255 && !langs[lang][0]); }
+DRAW static int booksFinished(int lang) {
   int c = 0;
   for (int i = 0; i < nBooks; i++) if (books[i].end_bp >= 10000 && inLang(&books[i], lang)) c++;
   return c;
 }
-static unsigned sessionsIn(int lang) {
+DRAW static unsigned sessionsIn(int lang) {
   unsigned c = 0;
   for (int i = 0; i < nBooks; i++) if (inLang(&books[i], lang)) c += books[i].sessions;
   return c;
 }
-static unsigned bookSecsIn(int lang) {
+DRAW static unsigned bookSecsIn(int lang) {
   unsigned s = 0;
   for (int i = 0; i < nBooks; i++) if (inLang(&books[i], lang)) s += books[i].secs;
   return s;
 }
-static unsigned weekMinutes(int lang) {
+DRAW static unsigned weekMinutes(int lang) {
   if (!today) return 0;
   unsigned monday = today - (unsigned)isoDow(today), s = 0;
   for (int i = 0; i < nDays; i++)
@@ -593,7 +678,7 @@ static unsigned weekMinutes(int lang) {
   return s / 60;
 }
 
-static void buildTabs(void) {
+DRAW static void buildTabs(void) {
   nTabs = 0;
   tabLang[nTabs++] = -1;
   // languages with reading time, most read first; Unknown last
@@ -609,13 +694,21 @@ static void buildTabs(void) {
     for (int i = 0; i < n; i++) tabLang[nTabs++] = order[i];
 }
 
-static void sortBooks(void) {  // most recently read first
-  for (int i = 1; i < nBooks; i++) {
-    Book t = books[i];
-    unsigned td = lastDay(&t);
+static unsigned char byLastRead[MAX_BOOKS];  // the books, most recently read first
+DRAW static void sortBooks(void) {
+  for (int i = 0; i < nBooks; i++) {
+    const unsigned d = lastDay(&books[i]);
     int j = i;
-    while (j > 0 && lastDay(&books[j - 1]) < td) { books[j] = books[j - 1]; j--; }
-    books[j] = t;
+    while (j > 0 && lastDay(&books[byLastRead[j - 1]]) < d) { byLastRead[j] = byLastRead[j - 1]; j--; }
+    byLastRead[j] = (unsigned char)i;
+  }
+}
+DRAW static void sortDays(void) {  // oldest first, for the streaks; stats.db keeps its own order
+  for (int i = 1; i < nDays; i++) {
+    const Day t = days[i];
+    int j = i;
+    while (j > 0 && days[j - 1].day > t.day) { days[j] = days[j - 1]; j--; }
+    days[j] = t;
   }
 }
 
@@ -624,14 +717,20 @@ static int W, H;
 static int scroll, maxScroll, pageH;
 static int calYear, calMonth;
 static int navY = -1000, navPrevX, navNextX;  // chevron touch targets (screen coords)
-static int tabY, tabH, tabX[MAX_LANGS + 2];
+static int tabY, tabH;
 static int page;        // 0 = Insights, 1 = a book
 static int openBook;    // index into books on page 1
 static int bookSel = -1;  // focused row in the book list (buttons), -1 = none
 #define MAX_ROWS MAX_BOOKS
-static int rowBook[MAX_ROWS], rowY[MAX_ROWS], rowH, nRows;  // rows as drawn (content coords)
+static int rowH, nRows;
+// Set by each draw, so they can be where work was: rows as drawn (content coords), and the pills.
+typedef struct { int rowBook[MAX_ROWS], rowY[MAX_ROWS], tabX[MAX_LANGS + 2]; } Drawn;
+#define drawn (*(Drawn *)__draw_end)
+#define rowBook drawn.rowBook
+#define rowY drawn.rowY
+#define tabX drawn.tabX
 
-static int drawStreakCard(int x, int y, int w, int lang) {
+DRAW static int drawStreakCard(int x, int y, int w, int lang) {
   const int iconSize = FlameIcon_SZ, sLH = dsn_line_height(DSN_FONT_SMALL), tLH = dsn_line_height(DSN_FONT_BODY);
   const int circle = CircleCheckIcon_SZ;
   const int h = CARD_PAD + iconSize + 4 + sLH + 16 + sLH + 8 + circle + CARD_PAD;
@@ -669,7 +768,7 @@ static int drawStreakCard(int x, int y, int w, int lang) {
 enum { IC_BOOK, IC_CAL, IC_CLOCK, IC_FLAME, IC_CHART };
 typedef struct { char value[16]; const char *label; int icon; } Tile;
 
-static int drawTileGrid(int x, int y, int w, const Tile *tiles, int count) {
+DRAW static int drawTileGrid(int x, int y, int w, const Tile *tiles, int count) {
   const int halfW = (w - CARD_GAP) / 2, topPad = 16, iconSm = 24;
   const int vLH = dsn_line_height(DSN_FONT_BODY), sLH = dsn_line_height(DSN_FONT_SMALL);
   int th = TILE_HEIGHT;
@@ -692,12 +791,12 @@ static int drawTileGrid(int x, int y, int w, const Tile *tiles, int count) {
   return (count + 1) / 2 * (th + CARD_GAP);
 }
 
-static void avgText(unsigned secs, unsigned sessions, char *out) {
+DRAW static void avgText(unsigned secs, unsigned sessions, char *out) {
   if (!sessions) { sput(out, "0m"); return; }
   fmtDur(secs / sessions, out);
 }
 
-static int drawTiles(int x, int y, int w, int lang) {
+DRAW static int drawTiles(int x, int y, int w, int lang) {
   Tile t[6];
   utoa((unsigned)booksFinished(lang), t[0].value); t[0].label = "Books finished"; t[0].icon = IC_BOOK;
   utoa((unsigned)daysRead(lang), t[1].value); t[1].label = "Days read"; t[1].icon = IC_CAL;
@@ -711,7 +810,7 @@ static int drawTiles(int x, int y, int w, int lang) {
   return drawTileGrid(x, y, w, t, 6);
 }
 
-static void chevron(int cx, int cy, int dir) {  // dir -1 = left
+DRAW static void chevron(int cx, int cy, int dir) {  // dir -1 = left
   const int s = 6;
   for (int k = 0; k < 2; k++) {
     int tip = cx + (dir < 0 ? -s / 2 : s / 2) + k, back = cx + (dir < 0 ? s / 2 : -s / 2) + k;
@@ -721,7 +820,7 @@ static void chevron(int cx, int cy, int dir) {  // dir -1 = left
 }
 
 // One month: filled = read that day. With a book, also its start (dotted ring) and finish (ring).
-static int drawCalendar(int x, int y, int w, int lang, const Book *bk) {
+DRAW static int drawCalendar(int x, int y, int w, int lang, const Book *bk) {
   const int sLH = dsn_line_height(DSN_FONT_SMALL), tLH = dsn_line_height(DSN_FONT_BODY);
   const int dim = daysInMonth(calYear, calMonth);
   const unsigned first = daysFromCivil(calYear, calMonth, 1);
@@ -792,7 +891,7 @@ static int drawCalendar(int x, int y, int w, int lang, const Book *bk) {
 }
 
 // Book rows under the calendar: title, then time and progress.
-static int drawBookList(int x, int y, int w, int lang) {
+DRAW static int drawBookList(int x, int y, int w, int lang) {
   const int bLH = dsn_line_height(DSN_FONT_BODY), sLH = dsn_line_height(DSN_FONT_SMALL);
   int y0 = y;
   text(x + 4, y, w, DSN_FONT_BODY, DSN_ALIGN_LEFT, DSN_TEXT_BOLD, "Books");
@@ -800,10 +899,10 @@ static int drawBookList(int x, int y, int w, int lang) {
   rowH = 12 + bLH + 2 + sLH + 12;
   nRows = 0;
   for (int i = 0; i < nBooks; i++) {
-    const Book *b = &books[i];
+    const Book *b = &books[byLastRead[i]];
     if (!inLang(b, lang)) continue;
     const int sel = nRows == bookSel;
-    rowBook[nRows] = i;
+    rowBook[nRows] = byLastRead[i];
     rowY[nRows] = y + scroll;
     nRows++;
     if (sel) dsn_stroke(x, y + 2, w, rowH - 4, DSN_BLACK, 2, CARD_RADIUS, DSN_CORNERS_ALL);
@@ -835,9 +934,9 @@ static int drawBookList(int x, int y, int w, int lang) {
 #define HDR_SIDE 18
 #define HDR_BACK 48
 static int hasTouch, safeTop;
-static int bandTop(void) { return HDR_TOP > safeTop ? HDR_TOP - safeTop : 0; }
+DRAW static int bandTop(void) { return HDR_TOP > safeTop ? HDR_TOP - safeTop : 0; }
 
-static void drawBattery(int right, int y) {
+DRAW static void drawBattery(int right, int y) {
   int b = dsn_battery();
   if (b < 0) return;
   int pct = b & 0xff;
@@ -855,8 +954,8 @@ static void drawBattery(int right, int y) {
   text(gx - 4 - tw - 2, ty < 0 ? 0 : ty, tw + 4, DSN_FONT_SMALL, DSN_ALIGN_RIGHT, 0, buf);
 }
 
-static int hasBar(void);
-static void drawThemeHeader(const char *title, int back) {
+DRAW static int hasBar(void);
+DRAW static void drawThemeHeader(const char *title, int back) {
   const int top = bandTop(), tLH = dsn_line_height(DSN_FONT_TITLE);
   drawBattery(W - HDR_SIDE - 4, top);
   const int rowTop = top + HDR_STRIP, rowHt = HDR_HEIGHT - HDR_STRIP;
@@ -874,7 +973,7 @@ static void drawThemeHeader(const char *title, int back) {
 }
 
 // Header and language pills, drawn over the scrolled content.
-static void drawHeader(const char *title, int withTabs) {
+DRAW static void drawHeader(const char *title, int withTabs) {
   const int sLH = dsn_line_height(DSN_FONT_SMALL);
   drawThemeHeader(title, !withTabs || !hasBar());
   int y = bandTop() + HDR_HEIGHT + 10;
@@ -911,12 +1010,12 @@ static void drawHeader(const char *title, int withTabs) {
 }
 
 static int headerBottom;
-static void layoutHeader(void) {
+DRAW static void layoutHeader(void) {
   headerBottom = bandTop() + HDR_HEIGHT + 10;
   if (page == 0 && nTabs > 1) headerBottom += dsn_line_height(DSN_FONT_SMALL) + 16 + 5;
 }
 
-static void drawInsights(int *y) {
+DRAW static void drawInsights(int *y) {
   const int lang = tabLang[tab];
   const int cardX = CARD_MARGIN, cardW = W - 2 * CARD_MARGIN;
   *y += drawStreakCard(cardX, *y, cardW, lang) + 16;
@@ -925,7 +1024,7 @@ static void drawInsights(int *y) {
   *y += drawBookList(cardX, *y, cardW, lang);
 }
 
-static void drawBookPage(int *y) {
+DRAW static void drawBookPage(int *y) {
   const Book *b = &books[openBook];
   const int cardX = CARD_MARGIN, cardW = W - 2 * CARD_MARGIN, sLH = dsn_line_height(DSN_FONT_SMALL);
   char line[64], *p = line;
@@ -955,18 +1054,18 @@ static int band = -1;  // the cursor's slot while it is in the tab bar
 static void setupBar(void) {
   nBar = 0;
   placeBar();
-  if (!homeHasTabBar(scratch, sizeof scratch)) return;
+  if (!homeHasTabBar(work, SCRATCH)) return;
   barTabs[nBar++] = T_HOME; barTabs[nBar++] = T_LIBRARY; barTabs[nBar++] = T_TRANSFER; barTabs[nBar++] = T_INSIGHTS;
-  if (findApp("flashcards", flashcardsApp, scratch, sizeof scratch)) barTabs[nBar++] = T_FLASHCARDS;
-  if (hasPluginsTab(scratch, sizeof scratch)) barTabs[nBar++] = T_PLUGINS;
+  if (findApp("flashcards", flashcardsApp, work, SCRATCH)) barTabs[nBar++] = T_FLASHCARDS;
+  if (hasPluginsTab(work, SCRATCH)) barTabs[nBar++] = T_PLUGINS;
   barTabs[nBar++] = T_SETTINGS;
 }
 static int hintH;    // the band the firmware's button hints take, 0 for none
-static int contentBottom(void) { return page == 0 && nBar ? barTop : H; }
-static int hasBar(void) { return nBar > 0; }
-static int barStep(void) { return barWidth / nBar; }
-static int insightsSlot(void) { return 3; }
-static void drawBar(void) {
+DRAW static int contentBottom(void) { return page == 0 && nBar ? barTop : H; }
+DRAW static int hasBar(void) { return nBar > 0; }
+DRAW static int barStep(void) { return barWidth / nBar; }
+DRAW static int insightsSlot(void) { return 3; }
+DRAW static void drawBar(void) {
   static const unsigned char *const OUTLINE[T_COUNT] = {
       TabHomeIcon, TabLibraryTabIcon, TabTransferTabIcon, TabStatsIcon, TabFlashcardsTabIcon, TabPluginsTabIcon,
       TabSettingsTabIcon};
@@ -980,7 +1079,7 @@ static void drawBar(void) {
   }
 }
 // Opens slot i's screen (ending this app); 0 when it is Insights itself.
-static int activateTab(int i) {
+DRAW static int activateTab(int i) {
   if (i < 0 || i >= nBar) return 0;
   switch (barTabs[i]) {
     case T_HOME: dsn_exit(0); break;
@@ -994,7 +1093,7 @@ static int activateTab(int i) {
   return 1;
 }
 
-static void draw(void) {
+DRAW static void draw(void) {
   dsn_clear();
   layoutHeader();
   int y = headerBottom + 8 - scroll;
@@ -1018,23 +1117,23 @@ static void draw(void) {
   dsn_refresh();
 }
 
-static void stepMonth(int d) {
+DRAW static void stepMonth(int d) {
   calMonth += d;
   if (calMonth < 1) { calMonth = 12; calYear--; }
   if (calMonth > 12) { calMonth = 1; calYear++; }
 }
-static void setScroll(int s) {
+DRAW static void setScroll(int s) {
   if (s < 0) s = 0;
   if (s > maxScroll) s = maxScroll;
   scroll = s;
 }
-static void showMonthOf(unsigned day) {
+DRAW static void showMonthOf(unsigned day) {
   int y, m, d;
   civilFromDays(day, &y, &m, &d);
   calYear = y; calMonth = m;
 }
 static int savedYear, savedMonth, savedScroll;
-static void openBookPage(int row) {
+DRAW static void openBookPage(int row) {
   openBook = rowBook[row];
   savedYear = calYear; savedMonth = calMonth; savedScroll = scroll;
   const Book *b = &books[openBook];
@@ -1042,12 +1141,12 @@ static void openBookPage(int row) {
   if (last) showMonthOf(last);
   page = 1; scroll = 0;
 }
-static void closeBookPage(void) {
+DRAW static void closeBookPage(void) {
   page = 0;
   calYear = savedYear; calMonth = savedMonth; scroll = savedScroll;
 }
 // Buttons: past the bottom of the page, Down walks the book rows.
-static void focusRow(int r) {
+DRAW static void focusRow(int r) {
   bookSel = r;
   if (r < 0) return;
   const int top = rowY[r] - scroll, bottom = top + rowH;
@@ -1055,36 +1154,10 @@ static void focusRow(int r) {
   if (top < headerBottom) setScroll(rowY[r] - headerBottom - 8);
 }
 
-int main(void) {
-  W = dsn_screen_width();
-  H = dsn_screen_height();
-  dirLen = dsn_fs_app_dir(dir, sizeof dir);
-  if (dirLen < 0) dirLen = 0;
-  dsn_device_info di;
-  if ((int)dsn_device(&di, sizeof di) > 0) {
-    hasTouch = di.has_touch; safeTop = di.inset_top;
-    hintH = di.hint_height;
-    H -= hintH;  // the firmware's button hints go below
-  }
-  unsigned now = dsn_time();
-  dsn_clock_t c;
-  calYear = 2026; calMonth = 1;
-  if (now > 1600000000u && dsn_clock(&c, sizeof c) == 0) {
-    unsigned local = daysFromCivil(c.year, c.month, c.day) * 86400u + c.hour * 3600u + c.minute * 60u + c.second;
-    tzOffset = (int)(local - now);
-    tzOffset = (tzOffset + (tzOffset >= 0 ? 450 : -450)) / 900 * 900;
-    today = local / 86400u;
-    calYear = c.year; calMonth = c.month;
-  }
-  loadDb();
-  if (!nLangs) langIndex("");  // index 0 is always Unknown
-  // books not looked up last time, or saved without a title, get another look
-  const int looked = lookupMissing();
-  ingest();
-  if (looked) saveDb();
+__attribute__((noinline)) DRAW static void show(void) {
+  sortDays();
   sortBooks();
   buildTabs();
-  setupBar();
   draw();
   for (;;) {
     unsigned e = dsn_wait_event();
@@ -1100,7 +1173,7 @@ int main(void) {
     }
     switch (t) {
       case DSN_EV_BACK:
-        if (page == 1) closeBookPage(); else return 0;
+        if (page == 1) closeBookPage(); else return;
         break;
       case DSN_EV_CONFIRM:
         if (page == 0 && bookSel >= 0 && bookSel < nRows) openBookPage(bookSel);
@@ -1146,4 +1219,43 @@ int main(void) {
     if (tab != oldTab) { scroll = 0; bookSel = -1; }
     if (scroll != old || tab != oldTab || calMonth != oldM || page != oldPage || bookSel != oldSel || band != oldBand) draw();
   }
+}
+
+__attribute__((noinline)) ONCE static void start(void) {
+  W = dsn_screen_width();
+  H = dsn_screen_height();
+  dirLen = dsn_fs_app_dir(dir, sizeof dir);
+  if (dirLen < 0) dirLen = 0;
+  dsn_device_info di;
+  if ((int)dsn_device(&di, sizeof di) > 0) {
+    hasTouch = di.has_touch; safeTop = di.inset_top;
+    hintH = di.hint_height;
+    H -= hintH;  // the firmware's button hints go below
+  }
+  unsigned now = dsn_time();
+  dsn_clock_t c;
+  calYear = 2026; calMonth = 1;
+  if (now > 1600000000u && dsn_clock(&c, sizeof c) == 0) {
+    unsigned local = daysFromCivil(c.year, c.month, c.day) * 86400u + c.hour * 3600u + c.minute * 60u + c.second;
+    tzOffset = (int)(local - now);
+    tzOffset = (tzOffset + (tzOffset >= 0 ? 450 : -450)) / 900 * 900;
+    today = local / 86400u;
+    calYear = c.year; calMonth = c.month;
+  }
+  loadDb();
+  if (!nLangs) langIndex("");  // index 0 is always Unknown
+}
+
+int main(void) {
+  start();
+  // books not looked up last time, or saved without a title, get another look
+  const int looked = lookupMissing();
+  ingest();
+  if (looked) saveDb();
+  setupBar();
+  // Loading is done: now the DRAW code, which lies in app.bin as in memory.
+  char p[160];
+  if (dsn_fs_read_at(p, mkpath(p, "app.bin"), (unsigned)__draw_start, __draw_start, DRAW_BYTES) != DRAW_BYTES) return 1;
+  show();
+  return 0;
 }

@@ -12,6 +12,9 @@ APP_MEM_home = 262144
 # shares it between loading and drawing, and shared register saving makes the code smaller.
 APP_LD_ticket = plugins/ticket/ticket.ld
 APP_FLAGS_ticket = -msave-restore -Wl,--defsym=APP_STACK=4864 -Wl,--defsym=LATE=14848
+# Insights too: its loading and drawing share WORK bytes, enough to save the largest stats.db.
+APP_LD_insights = plugins/insights/insights.ld
+APP_FLAGS_insights = -msave-restore -DWORK=26000 -Wl,--defsym=WORK=26000 -Wl,--defsym=APP_STACK=3584
 CARGO ?= cargo
 
 all: $(PLUGINS:%=dist/%/app.bin)
@@ -36,6 +39,7 @@ dist/%/app.bin: plugins/%/Cargo.toml plugins/%/.cargo/config.toml plugins/%/src/
 	$(RISCV)objcopy -O binary build/rust/riscv32im-unknown-none-elf/release/$* $@
 
 dist/ticket/app.bin: plugins/ticket/ticket.ld tools/pack_ticket.py
+dist/insights/app.bin: plugins/insights/insights.ld
 
 # Ticket's screen tests: `dsn` is the Dessen CLI, https://github.com/Free-Ink/dessen-cli.
 # After a wanted change of the screens: make test DSN_TEST=--update, and look at the pictures.

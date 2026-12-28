@@ -11,6 +11,11 @@ A book counts as finished when you leave it past its last page.
 Open it every dozen reading sessions or so: sessions wait in a small queue
 (4 KB) that the firmware drops if it overflows. Needs the clock set.
 
+Your statistics are in stats.db in this folder. To update, copy the new files into
+the folder and keep stats.db.
+
+Runs on every board, also without PSRAM (X3, X4).
+
 Works with matcha-reader, CrossPoint and other CrossPoint forks with
 Dessen 0.2 plugin support.
 
