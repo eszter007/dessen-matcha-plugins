@@ -41,13 +41,15 @@ dist/%/app.bin: plugins/%/Cargo.toml plugins/%/.cargo/config.toml plugins/%/src/
 dist/ticket/app.bin: plugins/ticket/ticket.ld tools/pack_ticket.py
 dist/insights/app.bin: plugins/insights/insights.ld
 
-# Ticket's screen tests: `dsn` is the Dessen CLI, https://github.com/Free-Ink/dessen-cli.
+# The screen tests of Ticket and Insights: `dsn` is the Dessen CLI, https://github.com/Free-Ink/dessen-cli.
 # After a wanted change of the screens: make test DSN_TEST=--update, and look at the pictures.
-test: dist/ticket/app.bin
-	rm -rf build/tests/ticket && mkdir -p build/tests/ticket && cp -R dist/ticket build/tests/ticket/app
-	dsn test --app build/tests $(DSN_TEST) dist/ticket/app.bin plugins/ticket/tests/ticket.scenarios
+TESTED = ticket insights
+test: $(TESTED:%=test-%)
+$(TESTED:%=test-%): test-%: dist/%/app.bin
+	rm -rf build/tests/$* && mkdir -p build/tests/$* && cp -R dist/$* build/tests/$*/app
+	dsn test --app build/tests $(DSN_TEST) dist/$*/app.bin plugins/$*/tests/$*.scenarios
 
 clean:
 	rm -rf build dist
 
-.PHONY: all test clean
+.PHONY: all test $(TESTED:%=test-%) clean

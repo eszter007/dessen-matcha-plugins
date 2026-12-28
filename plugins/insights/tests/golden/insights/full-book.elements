@@ -1,0 +1,62 @@
+button 330,427 50x50 | 1
+button 98,539 50x50 | 11
+button 214,539 50x50 | 13
+button 330,539 50x50 | 15
+button 40,595 50x50 | 17
+button 156,595 50x50 | 19
+button 37,648 56x56 | 24
+button 40,651 50x50 | 24
+button 40,483 50x50 | 3
+button 156,483 50x50 | 5
+button 272,483 50x50 | 7
+button 388,483 50x50 | 9
+text 351,443 7x18 | 1
+text 58,555 14x18 | 10
+text 202,378 75x18 | 10 days read
+text 116,555 14x18 | 11
+text 174,555 14x18 | 12
+text 232,555 14x18 | 13
+text 290,555 14x18 | 14
+text 348,555 14x18 | 15
+text 406,555 14x18 | 16
+text 58,611 14x18 | 17
+text 116,611 14x18 | 18
+text 174,611 14x18 | 19
+text 409,443 7x18 | 2
+text 232,611 14x18 | 20
+text 290,611 14x18 | 21
+text 348,611 14x18 | 22
+text 406,611 14x18 | 23
+text 255,243 28x34 | 24
+text 58,667 14x18 | 24
+text 116,667 14x18 | 25
+text 174,667 14x18 | 26
+text 232,667 14x18 | 27
+text 255,153 155x34 | 277777h 46m
+text 290,667 14x18 | 28
+text 348,667 14x18 | 29
+text 61,499 7x18 | 3
+text 406,667 14x18 | 30
+text 119,499 7x18 | 4
+text 30,243 85x34 | 4h 37m
+text 177,499 7x18 | 5
+text 235,499 7x18 | 6
+text 30,153 70x34 | 60000
+text 293,499 7x18 | 7
+text 413,11 25x18 | 72%
+text 351,499 7x18 | 8
+text 409,499 7x18 | 9
+text 30,279 96x18 | Average session
+text 70,38 390x43 | Book 05 with a very long title with a very long
+text 255,279 59x18 | Days read
+text 291,406 12x18 | Fr
+text 55,406 20x18 | Mo
+text 149,342 182x34 | November 2025
+text 348,406 14x18 | Sa
+text 30,189 51x18 | Sessions
+text 24,112 243x18 | Since 4 Oct 2025  ·  Finished 24 Nov 2025
+text 405,406 15x18 | Su
+text 231,406 15x18 | Th
+text 255,189 109x18 | Total reading time
+text 115,406 15x18 | Tu
+text 171,406 19x18 | We

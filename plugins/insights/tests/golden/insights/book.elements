@@ -1,0 +1,53 @@
+button 272,483 50x50 | 10
+button 330,483 50x50 | 11
+text 177,443 7x18 | 1
+text 290,499 14x18 | 10
+text 30,243 50x34 | 10m
+text 348,499 14x18 | 11
+text 406,499 14x18 | 12
+text 58,555 14x18 | 13
+text 116,555 14x18 | 14
+text 174,555 14x18 | 15
+text 232,555 14x18 | 16
+text 290,555 14x18 | 17
+text 348,555 14x18 | 18
+text 406,555 14x18 | 19
+text 30,153 14x34 | 2
+text 255,243 14x34 | 2
+text 235,443 7x18 | 2
+text 206,378 68x18 | 2 days read
+text 58,611 14x18 | 20
+text 255,153 50x34 | 20m
+text 116,611 14x18 | 21
+text 174,611 14x18 | 22
+text 232,611 14x18 | 23
+text 290,611 14x18 | 24
+text 348,611 14x18 | 25
+text 406,611 14x18 | 26
+text 58,667 14x18 | 27
+text 116,667 14x18 | 28
+text 174,667 14x18 | 29
+text 293,443 7x18 | 3
+text 232,667 14x18 | 30
+text 290,667 14x18 | 31
+text 351,443 7x18 | 4
+text 409,443 7x18 | 5
+text 61,499 7x18 | 6
+text 119,499 7x18 | 7
+text 413,11 25x18 | 72%
+text 177,499 7x18 | 8
+text 235,499 7x18 | 9
+text 30,279 96x18 | Average session
+text 255,279 59x18 | Days read
+text 291,406 12x18 | Fr
+text 55,406 20x18 | Mo
+text 70,38 110x43 | Momo
+text 162,342 156x34 | October 2025
+text 348,406 14x18 | Sa
+text 30,189 51x18 | Sessions
+text 24,112 179x18 | Since 10 Oct 2025  ·  15% read
+text 405,406 15x18 | Su
+text 231,406 15x18 | Th
+text 255,189 109x18 | Total reading time
+text 115,406 15x18 | Tu
+text 171,406 19x18 | We

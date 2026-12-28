@@ -1,0 +1,68 @@
+button 330,315 50x50 | 15
+button 388,315 50x50 | 16
+button 40,371 50x50 | 17
+button 272,371 50x50 | 21
+button 330,371 50x50 | 22
+button 388,371 50x50 | 23
+button 40,427 50x50 | 24
+button 98,259 50x50 | 4
+button 20,104 42x34 | All
+button 206,104 77x34 | Deutsch
+button 68,104 71x34 | English
+button 145,104 55x34 | 日本語
+text 351,219 7x18 | 1
+text 58,331 14x18 | 10
+text 116,331 14x18 | 11
+text 174,331 14x18 | 12
+text 232,331 14x18 | 13
+text 290,331 14x18 | 14
+text 348,331 14x18 | 15
+text 30,19 28x34 | 16
+text 406,331 14x18 | 16
+text 58,387 14x18 | 17
+text 116,387 14x18 | 18
+text 174,387 14x18 | 19
+text 409,219 7x18 | 2
+text 232,387 14x18 | 20
+text 36,760 72x18 | 20m  ·  15%
+text 290,387 14x18 | 21
+text 348,387 14x18 | 22
+text 406,387 14x18 | 23
+text 58,443 14x18 | 24
+text 116,443 14x18 | 25
+text 174,443 14x18 | 26
+text 255,19 50x34 | 26m
+text 232,443 14x18 | 27
+text 290,443 14x18 | 28
+text 348,443 14x18 | 29
+text 61,275 7x18 | 3
+text 406,443 14x18 | 30
+text 36,682 115x18 | 3h 20m  ·  Finished
+text 36,604 90x18 | 3h 30m  ·  62%
+text 119,275 7x18 | 4
+text 177,275 7x18 | 5
+text 235,275 7x18 | 6
+text 293,275 7x18 | 7
+text 413,11 25x18 | 72%
+text 351,275 7x18 | 8
+text 206,154 68x18 | 8 days read
+text 409,275 7x18 | 9
+text 34,112 14x18 | All
+text 255,55 96x18 | Average session
+text 24,514 71x34 | Books
+text 220,112 49x18 | Deutsch
+text 82,112 43x18 | English
+text 291,182 12x18 | Fr
+text 70,38 142x43 | Insights
+text 55,182 20x18 | Mo
+text 36,724 74x34 | Momo
+text 149,118 182x34 | November 2025
+text 348,182 14x18 | Sa
+text 30,55 51x18 | Sessions
+text 405,182 15x18 | Su
+text 231,182 15x18 | Th
+text 36,568 301x34 | The Left Hand of Darkness
+text 115,182 15x18 | Tu
+text 171,182 19x18 | We
+text 159,112 27x18 | 日本語
+text 36,646 51x34 | 春の雪

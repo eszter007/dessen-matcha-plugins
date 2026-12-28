@@ -1,0 +1,17 @@
+empty empty waiting
+main main waiting
+english english waiting
+back-to-all main waiting
+books books waiting
+book book waiting
+book-finished book-finished waiting
+book-closed books waiting
+book-by-keys book-finished waiting
+leave main [exit 0]
+old old waiting
+old-books old-books waiting
+queue queue waiting
+queue-book queue-book waiting
+full full waiting
+full-book full-book waiting
+bar bar waiting

@@ -1,0 +1,60 @@
+button 388,527 50x50 | 23
+button 40,583 50x50 | 24
+button 20,104 42x34 | All
+button 68,104 71x34 | English
+text 30,175 14x34 | 1
+text 351,375 7x18 | 1
+text 58,487 14x18 | 10
+text 116,487 14x18 | 11
+text 174,487 14x18 | 12
+text 232,487 14x18 | 13
+text 290,487 14x18 | 14
+text 348,487 14x18 | 15
+text 406,487 14x18 | 16
+text 58,543 14x18 | 17
+text 116,543 14x18 | 18
+text 174,543 14x18 | 19
+text 255,85 14x34 | 2
+text 409,375 7x18 | 2
+text 206,310 68x18 | 2 days read
+text 232,543 14x18 | 20
+text 290,543 14x18 | 21
+text 348,543 14x18 | 22
+text 406,543 14x18 | 23
+text 58,599 14x18 | 24
+text 116,599 14x18 | 25
+text 174,599 14x18 | 26
+text 232,599 14x18 | 27
+text 290,599 14x18 | 28
+text 348,599 14x18 | 29
+text 61,431 7x18 | 3
+text 406,599 14x18 | 30
+text 30,85 50x34 | 30m
+text 255,175 50x34 | 30m
+text 36,760 72x18 | 30m  ·  42%
+text 119,431 7x18 | 4
+text 177,431 7x18 | 5
+text 235,431 7x18 | 6
+text 293,431 7x18 | 7
+text 413,11 25x18 | 72%
+text 351,431 7x18 | 8
+text 409,431 7x18 | 9
+text 34,112 14x18 | All
+text 36,724 141x34 | An Old Book
+text 255,211 96x18 | Average session
+text 24,670 71x34 | Books
+text 30,31 87x18 | Books finished
+text 255,31 59x18 | Days read
+text 82,112 43x18 | English
+text 291,338 12x18 | Fr
+text 70,38 142x43 | Insights
+text 255,121 89x18 | Longest streak
+text 55,338 20x18 | Mo
+text 149,274 182x34 | November 2025
+text 348,338 14x18 | Sa
+text 30,211 51x18 | Sessions
+text 405,338 15x18 | Su
+text 231,338 15x18 | Th
+text 30,121 109x18 | Total reading time
+text 115,338 15x18 | Tu
+text 171,338 19x18 | We

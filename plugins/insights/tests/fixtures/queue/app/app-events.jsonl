@@ -1,0 +1,4 @@
+{"e":"reader.session","id":"1","ts":1763899200,"vars":{"book":"/books/dune.epub","start_time":"1763892000","duration_seconds":"2700","end_progress_bp":"5000"}}
+{"e":"reader.session","id":"1","ts":1763985600,"vars":{"book":"/books/dune.epub","start_time":"1763978400","duration_seconds":"2700","end_progress_bp":"9000"}}
+{"e":"reader.session","vars":{"book":"/books/cut
+{"e":"reader.exit","id":"1","ts":1763985600,"vars":{"book":"/books/dune.epub","end_percent":"100"}}

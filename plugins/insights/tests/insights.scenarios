@@ -1,0 +1,33 @@
+# Insights' screens. Run with `make test`, which puts the app in build/tests/insights.
+# The clock stands at Monday, 24 November 2025.
+app = insights
+board = both
+sizes = 480x800 800x480 552x768 1448x1072
+
+walk empty fs=../../../build/tests/insights expect="0 day streak" :
+
+# history: three books in three languages.
+walk main fs=../../../build/tests/insights,fixtures/history expect="4 day streak" :
+walk english fs=../../../build/tests/insights,fixtures/history : c
+walk back-to-all fs=../../../build/tests/insights,fixtures/history expect="4 day streak" : c c c c
+walk books fs=../../../build/tests/insights,fixtures/history expect="Momo" : ^ ^ ^
+walk book fs=../../../build/tests/insights,fixtures/history expect="Average session" : ^ ^ ^ @Momo
+walk book-finished fs=../../../build/tests/insights,fixtures/history expect="Average session" : ^ ^ ^ @"春の雪"
+walk book-closed fs=../../../build/tests/insights,fixtures/history expect="Momo" : ^ ^ ^ @Momo b
+walk book-by-keys sizes=480x800,552x768 fs=../../../build/tests/insights,fixtures/history expect="Average session" : ^ ^ ^ n n c
+walk leave fs=../../../build/tests/insights,fixtures/history : b
+
+# old: the oldest kind of stats.db.
+walk old fs=../../../build/tests/insights,fixtures/old expect="2 day streak" :
+walk old-books fs=../../../build/tests/insights,fixtures/old expect="An Old Book" : ^ ^ ^
+
+# queue: two sessions, a cut-off line and the end of a book that wait in the queue, with no stats.db yet.
+walk queue fs=../../../build/tests/insights,fixtures/queue expect="2 day streak" :
+walk queue-book fs=../../../build/tests/insights,fixtures/queue expect="Average session" : ^ ^ ^ @Dune
+
+# full: 500 days and 40 books, 22 KB, and one more session. Version 0.1 took this file for an empty one.
+walk full fs=../../../build/tests/insights,fixtures/full expect="500 day streak" :
+walk full-book sizes=480x800,552x768 fs=../../../build/tests/insights,fixtures/full expect="Average session" : ^ ^ @"Book 05 with a very long title with a very long"
+
+# bar: a Home with matcha's tab bar, Flashcards and the Plugins tab.
+walk bar fs=../../../build/tests/insights,fixtures/history,fixtures/bar expect="4 day streak" :
