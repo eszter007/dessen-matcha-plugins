@@ -36,8 +36,8 @@ with support for Dessen 0.2 plugins, and plugins turned on
 Connectivity → Plugins** in CrossPoint. Other forks can have the switch in another place.
 
 The apps in `dist/` and the firmware must come from a matching Dessen version:
-these are built for 0.2.0 (`dessen` submodule at 015fbc0). Matcha and
-Flashcards need a board with PSRAM. Insights and Ticket run on every board, on the X3
+these are built for 0.2.0 (`dessen` submodule at 015fbc0). The Matcha tab theme
+([launcher](plugins/home)) and Flashcards need a board with PSRAM. Insights and Ticket run on every board, on the X3
 and X4 from version 0.1.1.
 
 ## Install
