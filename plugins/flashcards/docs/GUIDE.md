@@ -113,7 +113,7 @@ deck; later syncs only fetch new cards.
 </p>
 
 The big number is everything due today across your decks; each row shows one deck's due and new
-cards for today. **Sync Flashcards** is the last row. A deck with nothing due does not open.
+cards for today. **Sync Flashcards** is at the bottom, or after the last deck in a long list. A deck with nothing due does not open.
 
 Keys: Up and Down move, Confirm opens. When Home has the tab bar (Home,
 Library, Transfer, Insights, Flashcards, Settings), it is here too: Down past the last row moves into

@@ -89,6 +89,8 @@ const NUMERAL_GAP: i32 = 14;
 const ORNAMENT_ABOVE: i32 = 30;
 const ORNAMENT_BELOW: i32 = 26;
 const TOP_GAP_MAX: i32 = 24;
+const SYNC_HEIGHT: i32 = ROW_PITCH - 4; // the Sync button's outline
+const SYNC_GAP: i32 = 16; // above it after the last deck, and below it to the tab bar
 
 struct DeckList {
     decks: Vec<DeckSummary>,
@@ -166,7 +168,9 @@ impl DeckList {
         }
         let top = content_top();
         let avail = h - top;
-        let block = self.hero_height() + self.rows() * ROW_PITCH;
+        // What the Sync button takes after the last deck, whose own box ends 4 above its row.
+        let sync_space = if self.sync_row { SYNC_GAP - 4 + SYNC_HEIGHT + SYNC_GAP } else { 0 };
+        let block = self.hero_height() + self.decks.len() as i32 * ROW_PITCH + sync_space;
         let hero_top = top + 10i32.max(TOP_GAP_MAX.min((avail - block) * 2 / 5));
         let due = self.due_total();
         let mut y = hero_top;
@@ -199,23 +203,34 @@ impl DeckList {
         if self.selected < self.top_row {
             self.top_row = self.selected.max(0);
         }
-        if self.selected >= self.top_row + fit {
+        if self.sync_row && self.selected == self.decks.len() as i32 {
+            // The end of the list: the last decks that fit with the button under them.
+            self.top_row = self.top_row.max(self.selected - ((bottom - list_top - sync_space) / ROW_PITCH).max(0));
+        } else if self.selected >= self.top_row + fit {
             self.top_row = self.selected - fit + 1;
         }
+        // At the bottom while all decks fit above it, otherwise after the last deck.
+        let sync_bottom = bottom - SYNC_GAP;
+        let all_fit = self.top_row == 0 && list_top + self.decks.len() as i32 * ROW_PITCH + sync_space <= bottom;
         for i in self.top_row..self.rows() {
-            let row_y = list_top + (i - self.top_row) * ROW_PITCH;
-            if row_y + ROW_PITCH > bottom {
+            let is_sync = self.sync_row && i == self.decks.len() as i32;
+            let mut row_y = list_top + (i - self.top_row) * ROW_PITCH;
+            if is_sync {
+                row_y = if all_fit { sync_bottom - SYNC_HEIGHT } else { row_y - 4 + SYNC_GAP } - 2;
+            }
+            // Selected on a screen too low for its gap, the button is still drawn.
+            if row_y + ROW_PITCH - 2 > if is_sync && i != self.selected { sync_bottom } else { bottom } {
                 break;
             }
             self.row_ys.push((i, row_y));
             let focused = i == self.selected && self.band.is_none();
-            if self.sync_row && i == self.decks.len() as i32 {
+            if is_sync {
                 // Like Insights' Refresh row: icon and small text, outlined only while focused.
                 let label = &tr("sync_flashcards");
                 let row_w = 24 + 8 + gfx::text_width(SMALL, label);
                 let rx = (left + right - row_w) / 2;
                 if focused {
-                    dsn::stroke(rx - 16, row_y + 2, row_w + 32, ROW_PITCH - 4, dsn::BLACK, 2, 12);
+                    dsn::stroke(rx - 16, row_y + 2, row_w + 32, SYNC_HEIGHT, dsn::BLACK, 2, 12);
                 }
                 gfx::icon(rx, row_y + (ROW_PITCH - 24) / 2, 24, &icons::REFRESH_24, dsn::BLACK);
                 gfx::text(rx + 32, row_y + (ROW_PITCH - SMALL.line_h) / 2, SMALL, label, dsn::BLACK);
