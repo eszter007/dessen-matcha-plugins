@@ -1,0 +1,12 @@
+{
+  "title": "Ticket",
+  "line": "A ticket for every<br>book you finish.",
+  "paper": "#a6cbe0",
+  "ink": "#102f40",
+  "main": "ticket-ja.png",
+  "screens": [
+    "ticket-flight.png",
+    "ticket-ja.png",
+    "ticket-en.png"
+  ]
+}

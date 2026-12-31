@@ -1,14 +1,11 @@
 # Insights — user guide
 
+<img src="img/header.png" alt="Insights: streak, totals and calendar">
+
 matcha's Insights screen as a Dessen plugin for
 [matcha-reader](https://github.com/eszter007/matcha-reader),
 [CrossPoint](https://github.com/crosspoint-reader/crosspoint-reader) and other CrossPoint forks with
 Dessen plugin support: how much and how often you read.
-
-<p>
-<img src="img/insights.png" width="240" alt="Insights: streak, this week, totals">
-<img src="img/insights-calendar.png" width="240" alt="Insights: month calendar and books">
-</p>
 
 *Screenshots from the Dessen VM with a demo reading history.*
 
@@ -58,7 +55,7 @@ a full queue, so open Insights now and then.
 
 It keeps the last 500 days and 40 books. A day counts once for each language you read in.
 
-When Home has matcha's tab bar (the Matcha launcher, or matcha-reader's built-in Home in the Cover
+When Home has matcha's tab bar (the Tab Bar app, or matcha-reader's built-in Home in the Cover
 Grid theme), Insights and [Flashcards](../../flashcards/docs/GUIDE.md) show it too: Home, Library,
 Transfer, Insights, Flashcards and Settings. Tap a tab, or press Down past the last row to move into
 the bar, Up/Down to pick a tab and Confirm. With any other Home there is no bar, and on a touch

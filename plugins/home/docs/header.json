@@ -1,0 +1,9 @@
+{
+  "title": "Tab Bar",
+  "line": "A Home screen with<br>your books and tabs.",
+  "paper": "#b7cb8c",
+  "ink": "#22301a",
+  "screens": [
+    "home.png"
+  ]
+}

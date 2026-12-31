@@ -1,22 +1,15 @@
 # User guide
 
+<img src="img/header.png" alt="Tab Bar, Insights, Flashcards, Ticket and Reading Goal on five e-readers">
+
 Four apps for e-readers that run [matcha-reader](https://github.com/eszter007/matcha-reader),
 [CrossPoint](https://github.com/crosspoint-reader/crosspoint-reader) or another CrossPoint fork with Dessen plugin
 support. Each one works on its own, but they are made to be
-used together.
-
-<table>
-<tr>
-<td align="center"><img src="../plugins/home/docs/img/home.png" width="180" alt="Matcha"><br><a href="#matcha">Matcha</a></td>
-<td align="center"><img src="../plugins/insights/docs/img/insights.png" width="180" alt="Insights"><br><a href="#insights">Insights</a></td>
-<td align="center"><img src="../plugins/flashcards/docs/img/spine-ja-front.png" width="180" alt="Flashcards"><br><a href="#flashcards">Flashcards</a></td>
-<td align="center"><img src="../plugins/ticket/docs/img/ticket-ja.png" width="180" alt="Ticket"><br><a href="#ticket">Ticket</a></td>
-</tr>
-</table>
+used together. Reading Goal has its [own guide](../plugins/reading-goal/docs/GUIDE.md).
 
 | App | What it does | Runs on |
 |---|---|---|
-| [Matcha](#matcha) | Replaces the Home screen: your current book, six more covers and a tab bar | Boards with PSRAM |
+| [Tab Bar](#tab-bar) | Replaces the Home screen: your current book, six more covers and a tab bar | Boards with PSRAM |
 | [Insights](#insights) | Shows how much and how often you read | Every board |
 | [Flashcards](#flashcards) | Reviews Anki decks, Migaku decks or a word list; each works on its own | Boards with PSRAM |
 | [Ticket](#ticket) | Shows a ticket when you finish a book | Every board |
@@ -52,24 +45,24 @@ card, and replace the files that are already there. Do not drag the whole folder
 | Go back | Tap the arrow, or swipe right from the left edge | Back |
 | Leave the app | Go Home, as in the firmware | Hold Back for one second |
 
-### The tab bar
+### The tabs
 
-Matcha has a tab bar at the bottom: Home, Library, Transfer, Insights, Flashcards and Settings. With buttons, go down
+The Tab Bar app has these tabs at the bottom: Home, Library, Transfer, Insights, Flashcards and Settings. With buttons, go down
 past the last item to reach it.
 
 - Insights and Flashcards are in the bar only when they are installed.
-- The Insights and Flashcards apps show the same bar when your Home has it: with Matcha as the Home Launcher, or on
+- The Insights and Flashcards apps show the same bar when your Home has it: with Tab Bar as the Home Launcher, or on
   matcha-reader with the built-in Home in the Cover Grid theme.
 - With any other Home they have no bar. On a touch device, a back arrow beside the title closes the app.
 - On matcha-reader, **Settings → Plugins → Show in Tab Bar** adds a Plugins tab before Settings (off by default).
 - Without the Insights app, the Insights tab in Flashcards opens matcha-reader's own Insights. On a version that cannot
   do that, Flashcards has no tab bar.
 
-## Matcha
+## Tab Bar
 
 <img src="../plugins/home/docs/img/home.png" width="180" alt="Home">
 
-To use it as your Home screen, choose **Settings → Display → Home Launcher → Matcha**. The default is the built-in Home.
+On the device, this app is called **Matcha**. To use it as your Home screen, choose **Settings → Display → Home Launcher → Matcha**. The default is the built-in Home.
 
 - The book you are reading is at the top, with its progress. The next six books are below it.
 - **New** marks a book you have never opened.
@@ -210,8 +203,8 @@ numbers come from its own reading history. In CrossPoint they come from Insights
 
 | | matcha-reader | CrossPoint |
 |---|---|---|
-| Covers in Matcha and Ticket | EPUB, comics and XTC | EPUB. Other books show a book icon |
-| Japanese, Chinese and Korean titles in Matcha and Insights | Shown | Shown as � |
+| Covers in Tab Bar and Ticket | EPUB, comics and XTC | EPUB. Other books show a book icon |
+| Japanese, Chinese and Korean titles in Tab Bar and Insights | Shown | Shown as � |
 | Saving words for Flashcards | Yes | No |
 
 ## If something does not work

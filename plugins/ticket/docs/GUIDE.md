@@ -1,17 +1,12 @@
 # Ticket — user guide
 
+<img src="img/header.png" alt="Ticket: a flight ticket and two torn tickets">
+
 matcha's end-of-book screen as a Dessen plugin for
 [matcha-reader](https://github.com/eszter007/matcha-reader),
 [CrossPoint](https://github.com/crosspoint-reader/crosspoint-reader) and other CrossPoint forks with
 Dessen plugin support: when you finish a book, you get a ticket for it.
 There are two styles, a flight ticket (the default) and matcha's ticket torn in two.
-
-<p>
-<img src="img/ticket-flight.png" width="240" alt="Flight ticket">
-<img src="img/ticket-zh.png" width="240" alt="Ticket for a Chinese book: 读完 stamp">
-<img src="img/ticket-ja.png" width="240" alt="Ticket for a Japanese book: 読了 stamp">
-<img src="img/ticket-de.png" width="240" alt="Ticket for a German book">
-</p>
 
 *Screenshots from the Dessen VM with test books and a demo reading history.*
 

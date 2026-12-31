@@ -1,0 +1,12 @@
+{
+  "title": "Flashcards",
+  "line": "The words you save<br>while you read.<br>Anki decks too.",
+  "paper": "#f0a58e",
+  "ink": "#40170f",
+  "main": "spine-ja-front.png",
+  "screens": [
+    "spine-ja-front.png",
+    "spine-de-back.png",
+    "spine-zh-front.png"
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "title": "Insights",
+  "line": "How much you read,<br>and how often.",
+  "paper": "#f3cf78",
+  "ink": "#3b2a0a",
+  "screens": [
+    "insights.png",
+    "insights-calendar.png"
+  ]
+}

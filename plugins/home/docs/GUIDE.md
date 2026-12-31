@@ -1,11 +1,11 @@
-# Matcha
+# Tab Bar
+
+<img src="img/header.png" alt="Tab Bar: your books on the Home screen">
 
 matcha's Home screen as a home launcher for
 [matcha-reader](https://github.com/eszter007/matcha-reader),
 [CrossPoint](https://github.com/crosspoint-reader/crosspoint-reader) and other CrossPoint forks with
-Dessen plugin support.
-
-<img src="img/home.png" width="320" alt="Home">
+Dessen plugin support. On the device, the app is called **Matcha**.
 
 - **Top:** the book you are reading, with its cover, title, author and progress.
 - **Grid:** the next six books, recently opened first, then recently added.

@@ -1,0 +1,11 @@
+{
+  "title": "Reading<br>Goal",
+  "line": "Finish a book by a date and collect stamps.",
+  "paper": "#ebb6c4",
+  "ink": "#451320",
+  "screens": [
+    "today.png",
+    "cover.png",
+    "book-finished.png"
+  ]
+}

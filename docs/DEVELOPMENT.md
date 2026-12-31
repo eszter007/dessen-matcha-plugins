@@ -62,6 +62,14 @@ the Noto CJK fonts from [notofonts/noto-cjk](https://github.com/notofonts/noto-c
   `tools/anki_terms.py` (run with matcha-anki-server's Python, which has the `anki` package) puts
   Anki's own translations in where Anki has the term.
 
+## Header pictures
+
+`python3 tools/make_headers.py` draws the header picture of each plugin from its `docs/header.json` (name, text, colours,
+screens), and the one of the main README. It needs Google Chrome.
+
+The book covers in the pictures of Tab Bar and Ticket are old covers and prints in the public domain, from
+[Wikimedia Commons](https://commons.wikimedia.org).
+
 ## Notes for Dessen apps
 
 - Apps get 64 KB unless they ask for more (`APP_MEM_<plugin>` in the Makefile;

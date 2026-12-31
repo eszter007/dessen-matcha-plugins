@@ -1,15 +1,8 @@
 # Reading Goal
 
-Finish a book by a date, and collect stamps on the way. For matcha-reader and CrossPoint.
+<img src="docs/img/header.png" alt="Reading Goal: this week's stamps, the stamp book and a station stamp">
 
-<table>
-<tr>
-<td align="center"><img src="docs/img/today.png" width="180" alt="Today"><br>Today</td>
-<td align="center"><img src="docs/img/goal-reached.png" width="180" alt="A day stamp"><br>A day stamp</td>
-<td align="center"><img src="docs/img/book-finished.png" width="180" alt="A finished book"><br>A finished book</td>
-<td align="center"><img src="docs/img/regions.png" width="180" alt="The stamp book"><br>The stamp book</td>
-</tr>
-</table>
+Finish a book by a date, and collect stamps on the way. For matcha-reader and CrossPoint.
 
 - Choose a book and a date. The app tells you about how many pages to read each day.
 - Reach the day's goal and you get the stamp of that weekday.

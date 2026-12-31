@@ -1,5 +1,7 @@
 # Flashcards — user guide
 
+<img src="img/header.png" alt="Flashcards: saved Japanese, German and Chinese words">
+
 matcha's Flashcards as a Dessen plugin for
 [matcha-reader](https://github.com/eszter007/matcha-reader),
 [CrossPoint](https://github.com/crosspoint-reader/crosspoint-reader) and other CrossPoint forks with
@@ -57,7 +59,7 @@ You need:
 
 Copy [`dist/flashcards`](../../../dist/flashcards) to `/plugins/flashcards` on the SD card and
 restart the device. Flashcards shows up under **Home → Plugins** (**Settings → Plugins** in
-matcha-reader's Cover Grid theme), and as a tab where Home has a tab bar (the Matcha launcher, or
+matcha-reader's Cover Grid theme), and as a tab where Home has a tab bar (the Tab Bar app, or
 matcha-reader's built-in Home in the Cover Grid theme).
 
 **To update:**

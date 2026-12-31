@@ -1,5 +1,7 @@
 # Reading Goal: user guide
 
+<img src="img/header.png" alt="Reading Goal: this week's stamps, the stamp book and a station stamp">
+
 ## Install
 
 1. Copy the folder `dist/reading-goal` to `/plugins/` on the SD card.

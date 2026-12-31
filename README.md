@@ -1,23 +1,16 @@
 # dessen-matcha-plugins
 
+<img src="docs/img/header.png" alt="Tab Bar, Insights, Flashcards, Ticket and Reading Goal on five e-readers">
+
 Five apps for e-readers that run [matcha-reader](https://github.com/eszter007/matcha-reader),
 [CrossPoint](https://github.com/crosspoint-reader/crosspoint-reader) or another CrossPoint fork with
 Dessen plugin support. Four of them bring matcha's Home, Insights, Flashcards and Ticket screens to the SD card as
 [Dessen](https://github.com/Free-Ink/dessen) apps, so the firmware itself needs no changes. The fifth is
 [Reading Goal](#reading-goal).
 
-<table>
-<tr>
-<td align="center"><img src="plugins/home/docs/img/home.png" width="180" alt="Matcha"><br><a href="plugins/home/docs/GUIDE.md">Matcha</a></td>
-<td align="center"><img src="plugins/insights/docs/img/insights.png" width="180" alt="Insights"><br><a href="plugins/insights/docs/GUIDE.md">Insights</a></td>
-<td align="center"><img src="plugins/flashcards/docs/img/spine-ja-front.png" width="180" alt="Flashcards"><br><a href="plugins/flashcards/docs/GUIDE.md">Flashcards</a></td>
-<td align="center"><img src="plugins/ticket/docs/img/ticket-ja.png" width="180" alt="Ticket"><br><a href="plugins/ticket/docs/GUIDE.md">Ticket</a></td>
-</tr>
-</table>
-
 | App | What it does | Runs on | Download |
 |---|---|---|---|
-| [Matcha](plugins/home/docs/GUIDE.md) | matcha's Home screen: your current book, the next six books and a tab bar | Boards with PSRAM | [0.1](https://github.com/eszter007/dessen-matcha-plugins/releases/tag/launcher-v0.1) |
+| [Tab Bar](plugins/home/docs/GUIDE.md) | matcha's Home screen: your current book, the next six books and a tab bar | Boards with PSRAM | [0.1](https://github.com/eszter007/dessen-matcha-plugins/releases/tag/launcher-v0.1) |
 | [Insights](plugins/insights/docs/GUIDE.md) | How much and how often you read: streak, totals, a calendar and a page for each book | Every board | [0.1.1](https://github.com/eszter007/dessen-matcha-plugins/releases/tag/insights-v0.1.1) |
 | [Flashcards](plugins/flashcards/docs/GUIDE.md) | Reviews Anki decks, Migaku decks or a word list | Boards with PSRAM | [0.1.2](https://github.com/eszter007/dessen-matcha-plugins/releases/tag/flashcards-v0.1.2) |
 | [Ticket](plugins/ticket/docs/GUIDE.md) | Shows a ticket when you finish a book, as a flight ticket or a torn ticket | Every board | [0.1.1](https://github.com/eszter007/dessen-matcha-plugins/releases/tag/ticket-v0.1.1) |
