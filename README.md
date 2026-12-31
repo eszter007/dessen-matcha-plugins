@@ -9,7 +9,7 @@ Dessen plugin support. They bring matcha's Home, Insights, Flashcards and Ticket
 |---|---|---|
 | [Matcha](plugins/home) | [launcher 0.1](https://github.com/eszter007/dessen-matcha-plugins/releases/tag/launcher-v0.1) | matcha's Home as a home launcher: the book you are reading with its progress, the next six recent books as covers with New tabs, and matcha's tab bar. [User guide](plugins/home/docs/GUIDE.md) |
 | [Insights](plugins/insights) | [insights 0.1.1](https://github.com/eszter007/dessen-matcha-plugins/releases/tag/insights-v0.1.1) | matcha's Insights screen: streak, this week, books finished, days read, total time, longest streak, sessions, average session, month calendar, language tabs, and a page per book. [User guide](plugins/insights/docs/GUIDE.md) |
-| [Flashcards](plugins/flashcards) | [flashcards 0.1.2](https://github.com/eszter007/dessen-matcha-plugins/releases/tag/flashcards-v0.1.2) | matcha's Flashcards, in Rust. Reviews Anki decks on any topic, Migaku decks or a word list (words mined in matcha, or your own list); each works without the others. Anki syncs with the SD card through an Anki add-on, or over Wi-Fi through [matcha-anki-server](https://github.com/eszter007/matcha-anki-server). Migaku needs the server, a word list does not. The [Anki Converter](https://eszter007.github.io/matcha-reader-tools/anki.html) makes a deck from an `.apkg` file without Anki. Scheduled with FSRS-5 and Anki's learning steps, burying, Easy Days and leeches. Anki cards keep their CSS; words mined in matcha show on its spine card, and move to Anki or Migaku if you sync. 37 languages. [User guide](plugins/flashcards/docs/GUIDE.md) |
+| [Flashcards](plugins/flashcards) | [flashcards 0.1.2](https://github.com/eszter007/dessen-matcha-plugins/releases/tag/flashcards-v0.1.2) | matcha's Flashcards, in Rust. Reviews Anki decks on any topic, Migaku decks or a word list (words mined in matcha, or your own list); each works without the others. Anki syncs with the SD card through [an Anki add-on](#anki-add-on), or over Wi-Fi through [matcha-anki-server](https://github.com/eszter007/matcha-anki-server). Migaku needs the server, a word list does not. The [Anki Converter](https://eszter007.github.io/matcha-reader-tools/anki.html) makes a deck from an `.apkg` file without Anki. Scheduled with FSRS-5 and Anki's learning steps, burying, Easy Days and leeches. Anki cards keep their CSS; words mined in matcha show on its spine card, and move to Anki or Migaku if you sync. 37 languages. [User guide](plugins/flashcards/docs/GUIDE.md) |
 | [Ticket](plugins/ticket) | [ticket 0.1.1](https://github.com/eszter007/dessen-matcha-plugins/releases/tag/ticket-v0.1.1) | matcha's end-of-book ticket: when you finish a book, a flight ticket with the dates, reading time, days and sessions, or matcha's torn ticket with a 読了 stamp. Below it: Home, and Continue with the next book. [User guide](plugins/ticket/docs/GUIDE.md) |
 
 <p>
@@ -57,6 +57,22 @@ and X4 from version 0.1.1.
    Cover Grid theme, the default on touch devices, it is under **Settings → Plugins** instead.
 
 [`dist/`](dist) has the same folders, built from the current source.
+
+### Anki add-on
+
+Flashcards has an add-on for Anki on your computer, **Sync with Flashcards Plugin**. It copies your decks to the SD
+card and brings your reviews back to Anki, without a server or Wi-Fi. It needs Anki 25.09 or newer.
+
+It is a separate file on the same release page as the app:
+
+1. Download `flashcards_plugin_sync.ankiaddon` from the
+   [Flashcards release](https://github.com/eszter007/dessen-matcha-plugins/releases/tag/flashcards-v0.1.2).
+2. Open it with a double click and restart Anki.
+3. Put the SD card into the computer and choose **Tools → Sync with Flashcards Plugin** in Anki.
+
+More in the [guide](plugins/flashcards/docs/GUIDE.md#sync-with-the-sd-card). No Anki? The
+[Anki Converter](https://eszter007.github.io/matcha-reader-tools/anki.html) makes a deck from an `.apkg` file in your
+browser.
 
 The [user guide](docs/USER_GUIDE.md) explains setup and use of all four apps.
 
