@@ -125,7 +125,7 @@ fn move_progress(lang: &str, deck_key: &str, cards: &[(u64, u64, bool)]) -> bool
     // Progress without history still sends its schedule: an entry without a rating.
     let now = store::now() * 1000;
     for id in with_progress {
-        log.push(LogEntry { id, time_ms: now, interval: 0, previous: 0, rating: 0, kind: 0 });
+        log.push(LogEntry { id, time_ms: now, interval: 0, previous: 0, rating: 0, kind: 0, seconds: 0 });
     }
     if !store::write_log(deck_key, &log) {
         return false;

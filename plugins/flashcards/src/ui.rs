@@ -640,10 +640,12 @@ impl Review {
             return;
         }
         self.draw();
+        self.session.card_shown();
         loop {
             let e = dsn::wait_event();
             let t = dsn::ev_type(e);
             let done = self.session.finished();
+            let reviewed = self.session.reviewed();
             let multi = self.pages.len() > 1;
             if matches!(t, dsn::EV_CONFIRM | dsn::EV_NEXT | dsn::EV_PREV) {
                 self.keys = true;
@@ -683,6 +685,9 @@ impl Review {
                 _ => continue,
             }
             self.draw();
+            if self.session.reviewed() != reviewed {
+                self.session.card_shown();
+            }
         }
         self.session.save();
     }

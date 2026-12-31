@@ -328,6 +328,10 @@ Each sync, per service (Anki, then Migaku):
    sync, then the device's reviews and the resulting schedules go to Anki.
 4. The server syncs with AnkiWeb again.
 
+Each review goes to Anki with the time you took for the card, from its front to your rating, up to 60
+seconds. Anki's own statistics count it as study time. Reviews from version 0.1.1 and older were sent
+without a time, and stay at 0 in Anki.
+
 Only what changed is fetched: new cards, and cards whose note was edited in Anki since the last
 sync. A deck with nothing new costs a few small requests. With a current
 matcha-anki-server the sync is much quicker: cards come 50 to a request, pictures arrive scaled and dithered

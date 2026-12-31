@@ -703,7 +703,10 @@ pub struct LogEntry {
     pub previous: u16,
     pub rating: u8,
     pub kind: u8, // 0 learning, 1 review, 2 relearning (Anki's revlog types), | MINUTES
+    pub seconds: u16, // from the card's front to the rating; 0 in logs of older versions
 }
+/// Anki's default limit for the time of one answer.
+const MAX_ANSWER_SECONDS: i64 = 60;
 pub const MINUTES: u8 = 0x80;
 /// A deck of mined words keeps its review log in matcha's own file too (same 24-byte records).
 fn log_file(key: &str) -> Option<String> { crate::mined::side_path(key, "log") }
@@ -716,6 +719,7 @@ pub fn read_log(key: &str) -> Vec<LogEntry> {
         previous: u16::from_le_bytes([c[18], c[19]]),
         rating: c[20],
         kind: c[21],
+        seconds: u16::from_le_bytes([c[22], c[23]]),
     }).collect()
 }
 pub fn write_log(key: &str, log: &[LogEntry]) -> bool {
@@ -731,7 +735,7 @@ pub fn write_log(key: &str, log: &[LogEntry]) -> bool {
         b.extend_from_slice(&e.previous.to_le_bytes());
         b.push(e.rating);
         b.push(e.kind);
-        b.extend_from_slice(&[0, 0]);
+        b.extend_from_slice(&e.seconds.to_le_bytes());
     }
     match log_file(key) { Some(p) => write(&p, &b), None => write_file(&format!("{}.log", key), &b) }
 }
@@ -955,6 +959,7 @@ pub struct Session {
     leeches: Vec<u64>,
     unsaved: u8,
     pending_log: Vec<LogEntry>,
+    shown_ms: i64, // when the current card came up
     sides: Sides,
 }
 
@@ -964,6 +969,9 @@ fn ms_now() -> i64 {
 }
 
 impl Session {
+    /// The current card is on the screen: its answer time starts.
+    pub fn card_shown(&mut self) { self.shown_ms = ms_now(); }
+
     /// Loads a deck's progress and queues today's cards: due reviews first, then new ones.
     pub fn open(key: &str) -> Session {
         let info = DeckInfo::read(key);
@@ -998,6 +1006,7 @@ impl Session {
             leeches: Vec::new(),
             unsaved: 0,
             pending_log: Vec::new(),
+            shown_ms: 0,
             sides: Sides::open_read(key),
         };
         if s.leech_threshold > 0 && s.leech_suspend {
@@ -1346,6 +1355,7 @@ impl Session {
                 previous,
                 rating: rating as u8,
                 kind,
+                seconds: ((ms_now() - self.shown_ms) / 1000).clamp(0, MAX_ANSWER_SECONDS) as u16,
             });
         }
         self.rating_counts[rating as usize - 1] += 1;

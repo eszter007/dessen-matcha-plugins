@@ -660,7 +660,7 @@ fn push_reviews(client: &mut Client, info: &mut DeckInfo, in_anki: &[u64], total
             "interval": {"value": if minutes { e.interval as u32 * 60 } else { e.interval as u32 },
                          "unit": if minutes { "seconds" } else { "days" }},
             "previousInterval": {"value": e.previous, "unit": "days"},
-            "factor": {"encoding": "unknown", "value": 0}, "elapsedMs": 0,
+            "factor": {"encoding": "unknown", "value": 0}, "elapsedMs": e.seconds as u32 * 1000,
             "kind": match kind { 0 => "learning", 2 => "relearning", _ => "review" },
         })
     };
