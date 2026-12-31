@@ -118,6 +118,16 @@ You can also [make your own word list](../plugins/flashcards/docs/GUIDE.md#make-
 
 ### Anki and Migaku decks
 
+Anki cards keep the layout of their note type, with pictures, furigana, tables and formulas. Pictures are shown in
+black and white.
+
+<p>
+<img src="../plugins/flashcards/docs/img/anki-picture-back.png" width="180" alt="Vocabulary card with a picture, furigana and a sentence">
+<img src="../plugins/flashcards/docs/img/anki-diagram-back.png" width="180" alt="Diagram card with a table, back">
+<img src="../plugins/flashcards/docs/img/anki-element-back.png" width="180" alt="Chemistry card with a table and formulas">
+<img src="../plugins/flashcards/docs/img/anki-hanzi-back.png" width="180" alt="Chinese card with pinyin and columns">
+</p>
+
 You need [matcha-anki-server](https://github.com/eszter007/matcha-anki-server) and a saved Wi-Fi network on the device.
 
 1. Open Flashcards and choose the settings icon at the top right. With buttons, press Up from the first deck, then

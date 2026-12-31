@@ -147,6 +147,17 @@ if the deck's preset says so) — all from the deck's own Anki preset.
 ## Anki cards
 
 Anki cards are laid out from their own HTML and their note type's CSS, so they keep their look.
+Pictures, furigana, tables, lists, formulas and columns can be on one card:
+
+<p>
+<img src="img/anki-picture-back.png" width="200" alt="Vocabulary card with a picture, furigana and a sentence">
+<img src="img/anki-diagram-front.png" width="200" alt="Diagram card, front">
+<img src="img/anki-diagram-back.png" width="200" alt="Diagram card with a table, back">
+<img src="img/anki-element-back.png" width="200" alt="Chemistry card with a table and formulas">
+<img src="img/anki-hanzi-back.png" width="200" alt="Chinese card with pinyin and columns">
+</p>
+
+More examples:
 
 <p>
 <img src="img/anki-kaishi-front.png" width="200" alt="Vocabulary card, front">

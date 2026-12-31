@@ -26,6 +26,13 @@ Dessen plugin support. They bring matcha's Home, Insights, Flashcards and Ticket
 <img src="plugins/flashcards/docs/img/anki-kaishi-back.png" width="160" alt="Flashcards: Anki card with furigana">
 <img src="plugins/flashcards/docs/img/anki-grammar-back.png" width="160" alt="Flashcards: Anki card with a table">
 </p>
+<p>
+<img src="plugins/flashcards/docs/img/anki-picture-back.png" width="160" alt="Flashcards: vocabulary card with a picture, furigana and a sentence">
+<img src="plugins/flashcards/docs/img/anki-diagram-front.png" width="160" alt="Flashcards: diagram card, front">
+<img src="plugins/flashcards/docs/img/anki-diagram-back.png" width="160" alt="Flashcards: diagram card with a table, back">
+<img src="plugins/flashcards/docs/img/anki-element-back.png" width="160" alt="Flashcards: chemistry card with a table and formulas">
+<img src="plugins/flashcards/docs/img/anki-hanzi-back.png" width="160" alt="Flashcards: Chinese card with pinyin and columns">
+</p>
 
 ## Requirements
 
