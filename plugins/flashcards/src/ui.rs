@@ -106,6 +106,10 @@ struct DeckList {
 impl DeckList {
     fn load() -> DeckList {
         crate::mined::import();
+        let loading = SyncScreen { title: tr("flashcards") };
+        crate::filedeck::import(&mut |name, done, total| {
+            loading.draw(false, &trf("syncing", &[Arg::S(name)]), &if done > 0 { format!("{} / {}", done, total) } else { String::new() }, false)
+        });
         let services = sync::services();
         DeckList {
             decks: store::list_decks(),

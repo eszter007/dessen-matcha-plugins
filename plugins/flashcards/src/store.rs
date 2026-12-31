@@ -275,6 +275,10 @@ pub fn sync_vacation() {
                 st.last_review = (st.last_review as i32 + shift).min(u16::MAX as i32) as u16;
             }
             write_states(&k, &states, day, new_today);
+            // The review file of a deck from a file holds the due dates too.
+            if crate::filedeck::is_file_deck(&k) {
+                write_log(&k, &read_log(&k));
+            }
         }
     }
     delete_file("vacation.bin");
@@ -648,6 +652,34 @@ pub struct CardState {
 pub const LEARN_STEP: u8 = 0x07;
 pub const LEARN_RELEARN: u8 = 0x08;
 
+/// Progress records as they are in a file: 24 bytes each.
+pub fn state_records(b: &[u8]) -> Vec<CardState> {
+    b.chunks_exact(24).map(|c| CardState {
+        id: u64::from_le_bytes(c[0..8].try_into().unwrap()),
+        stability: f32::from_le_bytes(c[8..12].try_into().unwrap()),
+        difficulty: f32::from_le_bytes(c[12..16].try_into().unwrap()),
+        due: u16::from_le_bytes([c[16], c[17]]),
+        last_review: u16::from_le_bytes([c[18], c[19]]),
+        reps: u16::from_le_bytes([c[20], c[21]]),
+        lapses: c[22],
+        flags: c[23],
+    }).collect()
+}
+pub fn state_bytes(states: &[CardState]) -> Vec<u8> {
+    let mut b = Vec::with_capacity(states.len() * 24);
+    for s in states {
+        b.extend_from_slice(&s.id.to_le_bytes());
+        b.extend_from_slice(&s.stability.to_le_bytes());
+        b.extend_from_slice(&s.difficulty.to_le_bytes());
+        b.extend_from_slice(&s.due.to_le_bytes());
+        b.extend_from_slice(&s.last_review.to_le_bytes());
+        b.extend_from_slice(&s.reps.to_le_bytes());
+        b.push(s.lapses);
+        b.push(s.flags);
+    }
+    b
+}
+
 pub fn load_states(key: &str) -> (Vec<CardState>, u16, u16) {
     // A deck of words mined in matcha keeps its progress in matcha's own file.
     let b = match crate::mined::progress_path(key) {
@@ -659,17 +691,7 @@ pub fn load_states(key: &str) -> (Vec<CardState>, u16, u16) {
     }
     let day = u16::from_le_bytes([b[0], b[1]]);
     let new_today = u16::from_le_bytes([b[2], b[3]]);
-    let states = b[4..].chunks_exact(24).map(|c| CardState {
-        id: u64::from_le_bytes(c[0..8].try_into().unwrap()),
-        stability: f32::from_le_bytes(c[8..12].try_into().unwrap()),
-        difficulty: f32::from_le_bytes(c[12..16].try_into().unwrap()),
-        due: u16::from_le_bytes([c[16], c[17]]),
-        last_review: u16::from_le_bytes([c[18], c[19]]),
-        reps: u16::from_le_bytes([c[20], c[21]]),
-        lapses: c[22],
-        flags: c[23],
-    }).collect::<Vec<_>>();
-    let mut states = states;
+    let mut states = state_records(&b[4..]);
     states.sort_by_key(|s| s.id);
     (states, day, new_today)
 }
@@ -677,16 +699,7 @@ pub fn write_states(key: &str, states: &[CardState], day: u16, new_today: u16) -
     let mut b = Vec::with_capacity(4 + states.len() * 24);
     b.extend_from_slice(&day.to_le_bytes());
     b.extend_from_slice(&new_today.to_le_bytes());
-    for s in states {
-        b.extend_from_slice(&s.id.to_le_bytes());
-        b.extend_from_slice(&s.stability.to_le_bytes());
-        b.extend_from_slice(&s.difficulty.to_le_bytes());
-        b.extend_from_slice(&s.due.to_le_bytes());
-        b.extend_from_slice(&s.last_review.to_le_bytes());
-        b.extend_from_slice(&s.reps.to_le_bytes());
-        b.push(s.lapses);
-        b.push(s.flags);
-    }
+    b.extend_from_slice(&state_bytes(states));
     match crate::mined::progress_path(key) {
         Some(p) => write(&p, &crate::mined::to_matcha(&b)),
         None => write_file(&format!("{}.state", key), &b),
@@ -710,9 +723,8 @@ const MAX_ANSWER_SECONDS: i64 = 60;
 pub const MINUTES: u8 = 0x80;
 /// A deck of mined words keeps its review log in matcha's own file too (same 24-byte records).
 fn log_file(key: &str) -> Option<String> { crate::mined::side_path(key, "log") }
-pub fn read_log(key: &str) -> Vec<LogEntry> {
-    let b = match log_file(key) { Some(p) => read(&p), None => read_file(&format!("{}.log", key)) };
-    b.unwrap_or_default().chunks_exact(24).map(|c| LogEntry {
+pub fn log_entries(b: &[u8]) -> Vec<LogEntry> {
+    b.chunks_exact(24).map(|c| LogEntry {
         id: u64::from_le_bytes(c[0..8].try_into().unwrap()),
         time_ms: i64::from_le_bytes(c[8..16].try_into().unwrap()),
         interval: u16::from_le_bytes([c[16], c[17]]),
@@ -722,11 +734,7 @@ pub fn read_log(key: &str) -> Vec<LogEntry> {
         seconds: u16::from_le_bytes([c[22], c[23]]),
     }).collect()
 }
-pub fn write_log(key: &str, log: &[LogEntry]) -> bool {
-    if log.is_empty() {
-        match log_file(key) { Some(p) => { dsn::fs_delete(&p); } None => delete_file(&format!("{}.log", key)) }
-        return true;
-    }
+pub fn log_bytes(log: &[LogEntry]) -> Vec<u8> {
     let mut b = Vec::with_capacity(log.len() * 24);
     for e in log {
         b.extend_from_slice(&e.id.to_le_bytes());
@@ -737,6 +745,24 @@ pub fn write_log(key: &str, log: &[LogEntry]) -> bool {
         b.push(e.kind);
         b.extend_from_slice(&e.seconds.to_le_bytes());
     }
+    b
+}
+pub fn read_log(key: &str) -> Vec<LogEntry> {
+    if crate::filedeck::is_file_deck(key) {
+        return crate::filedeck::read_log(key);
+    }
+    let b = match log_file(key) { Some(p) => read(&p), None => read_file(&format!("{}.log", key)) };
+    log_entries(&b.unwrap_or_default())
+}
+pub fn write_log(key: &str, log: &[LogEntry]) -> bool {
+    if crate::filedeck::is_file_deck(key) {
+        return crate::filedeck::write_log(key, log);
+    }
+    if log.is_empty() {
+        match log_file(key) { Some(p) => { dsn::fs_delete(&p); } None => delete_file(&format!("{}.log", key)) }
+        return true;
+    }
+    let b = log_bytes(log);
     match log_file(key) { Some(p) => write(&p, &b), None => write_file(&format!("{}.log", key), &b) }
 }
 
@@ -1404,7 +1430,12 @@ impl Session {
         // After the states: a rating logged without its new state would be sent twice.
         let mut log = read_log(&self.key);
         log.extend_from_slice(&self.pending_log);
-        if write_log(&self.key, &log) {
+        let written = if crate::filedeck::is_file_deck(&self.key) {
+            crate::filedeck::write_reviews(&self.key, &log, &self.states)
+        } else {
+            write_log(&self.key, &log)
+        };
+        if written {
             self.pending_log.clear();
         }
         self.unsaved = 0;

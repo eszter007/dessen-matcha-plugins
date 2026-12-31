@@ -128,7 +128,15 @@ black and white.
 <img src="../plugins/flashcards/docs/img/anki-hanzi-back.png" width="180" alt="Chinese card with pinyin and columns">
 </p>
 
-You need [matcha-anki-server](https://github.com/eszter007/matcha-anki-server) and a saved Wi-Fi network on the device.
+There are three ways to get the decks on the device:
+
+- **With the SD card**, for Anki on a computer. An Anki add-on puts your decks on the card and brings your reviews
+  back. No server or Wi-Fi. [How to do it](../plugins/flashcards/docs/GUIDE.md#sync-with-the-sd-card)
+- **From an `.apkg` file**, without Anki. A web page makes the deck. Your progress stays on the device.
+  [How to do it](../plugins/flashcards/docs/GUIDE.md#a-deck-file-without-anki)
+- **Over Wi-Fi**, for Anki and Migaku, as described here.
+
+For Wi-Fi you need [matcha-anki-server](https://github.com/eszter007/matcha-anki-server) and a saved Wi-Fi network on the device.
 
 1. Open Flashcards and choose the settings icon at the top right. With buttons, press Up from the first deck, then
    Confirm.

@@ -381,7 +381,7 @@ fn sync_deck(client: &mut Client, svc: &Service, name: &str, key: &str, server_i
     Ok(())
 }
 /// The card ids of a packed chunk (decode_sides' format), without decoding its sides.
-fn chunk_ids(b: &[u8]) -> Vec<u64> {
+pub fn chunk_ids(b: &[u8]) -> Vec<u64> {
     let mut out = Vec::new();
     let Some(n) = b.get(0..4).map(|x| u32::from_le_bytes(x.try_into().unwrap()) as usize) else { return out };
     let mut p = 4;
@@ -472,7 +472,7 @@ fn base64(s: &str) -> Option<Vec<u8>> {
 
 /// A deck's language, for hyphenating cards too short to tell: from the name of a deck of mined
 /// words (Matcha::Deutsch), else from the text of up to 80 of its cards.
-fn deck_language(name: &str, sides: &[(u64, String, String)]) -> String {
+pub fn deck_language(name: &str, sides: &[(u64, String, String)]) -> String {
     const AUTONYMS: [(&str, &str); 13] = [("日本語", "ja"), ("中文", "zh"), ("English", "en"), ("Deutsch", "de"), ("Français", "fr"),
         ("Español", "es"), ("Italiano", "it"), ("Português", "pt"), ("Nederlands", "nl"), ("Magyar", "hu"), ("Polski", "pl"),
         ("Русский", "ru"), ("Українська", "uk")];

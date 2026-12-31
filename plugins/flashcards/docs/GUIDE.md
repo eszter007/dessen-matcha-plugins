@@ -3,12 +3,14 @@
 matcha's Flashcards as a Dessen plugin for
 [matcha-reader](https://github.com/eszter007/matcha-reader),
 [CrossPoint](https://github.com/crosspoint-reader/crosspoint-reader) and other CrossPoint forks with
-Dessen plugin support. It reviews cards on the e-reader with FSRS-5. The cards can come from three places:
+Dessen plugin support. It reviews cards on the e-reader with FSRS-5. The cards can come from these places:
 
 | Cards from | What you need |
 |---|---|
 | A word list: [words mined in matcha](#words-mined-in-matcha-the-spine-card), or [a list you make yourself](#make-your-own-word-list) | Nothing else. No server, no Wi-Fi |
-| Anki | [matcha-anki-server](https://github.com/eszter007/matcha-anki-server) and [the sync](#set-up-the-sync) |
+| Anki, with the SD card | [An Anki add-on](#sync-with-the-sd-card). No server, no Wi-Fi, no AnkiWeb |
+| Anki, over Wi-Fi | [matcha-anki-server](https://github.com/eszter007/matcha-anki-server) and [the sync](#set-up-the-sync) |
+| An `.apkg` file, without Anki | [The Anki Converter](#a-deck-file-without-anki), a web page |
 | Migaku | [matcha-anki-server](https://github.com/eszter007/matcha-anki-server) and [the sync](#set-up-the-sync) |
 
 Use one of them, or any combination. You do not need a word list to review Anki or Migaku decks, and you do not
@@ -23,6 +25,8 @@ need Anki or Migaku to review a word list.
 
 - [Install](#install)
 - [Set up the sync](#set-up-the-sync)
+- [Sync with the SD card](#sync-with-the-sd-card)
+- [A deck file without Anki](#a-deck-file-without-anki)
 - [The deck list](#the-deck-list)
 - [Reviewing](#reviewing)
 - [Anki cards](#anki-cards)
@@ -43,7 +47,7 @@ You need:
   Use Plugins** in matcha-reader, **Settings → Connectivity → Plugins** in CrossPoint).
 - A board with PSRAM: the plugin uses 2.5 MB of app memory.
 - About 70 MB free on the SD card, almost all of it fonts.
-- Only for Anki or Migaku decks: [matcha-anki-server](https://github.com/eszter007/matcha-anki-server)
+- Only for the sync over Wi-Fi: [matcha-anki-server](https://github.com/eszter007/matcha-anki-server)
   running on your network, connected to Anki (and to Migaku if you use it).
 
 Copy [`dist/flashcards`](../../../dist/flashcards) to `/plugins/flashcards` on the SD card and
@@ -78,7 +82,8 @@ app is installed.
 
 ## Set up the sync
 
-Only for Anki and Migaku. Skip this if you only review a word list.
+Only for the sync over Wi-Fi with Anki and Migaku. Skip this if you review a word list or
+[sync with the SD card](#sync-with-the-sd-card).
 
 Open Flashcards and choose the settings icon at the right of the title (or press Up from the
 first row, then Confirm).
@@ -104,6 +109,45 @@ Under **Flashcards Sync**:
 Text is typed on the firmware's keyboard. A key is readable while you type it; the list shows dots. Then go back to the deck list and choose **Sync
 Flashcards**. The first sync downloads every card and its pictures, which takes a while for a big
 deck; later syncs only fetch new cards.
+
+## Sync with the SD card
+
+For Anki on a computer (version 25.09 or newer), without a server, Wi-Fi or AnkiWeb. An Anki add-on puts your
+decks on the SD card and brings your reviews back.
+
+**Once:**
+
+1. Download `flashcards_plugin_sync.ankiaddon` from the newest
+   [Flashcards release](https://github.com/eszter007/dessen-matcha-plugins/releases).
+2. Open it with a double click. Anki asks if you want to install it. Then restart Anki.
+
+**Each time:**
+
+1. Put the reader's SD card into the computer, or connect the reader with USB file transfer.
+2. In Anki, choose **Tools → Sync with Flashcards Plugin**. The first time, tick your decks and click **Sync**.
+3. Eject the card, put it back into the reader and open Flashcards.
+
+One click does both directions: first your reviews go from the card into Anki, then the decks go to the card as
+they are in Anki now. The add-on finds the SD card by itself. If it does not, click **Choose…** and pick the card.
+To add or remove decks, click **Change Decks…** in the message at the end.
+
+- A deck includes its subdecks and is one deck on the reader. Suspended cards are left out.
+- Reviews keep their time, rating and how long you took, so Anki's statistics count them.
+- If you reviewed a card on the reader and later in Anki, Anki's schedule counts for that card.
+- New cards, edited cards and reviews you did in Anki reach the reader with the next sync.
+- Do not sync the same deck both ways, with the SD card and over Wi-Fi. It would be in the list twice.
+- With several computers, sync Anki with AnkiWeb as usual after the add-on is done.
+
+## A deck file without Anki
+
+If you do not use Anki, open the [Anki Converter](https://eszter007.github.io/matcha-reader-tools/anki.html) in a
+browser. It turns an `.apkg` file, for example a shared deck from AnkiWeb, into a deck for the reader. Unzip the
+download at the root of the SD card and open Flashcards.
+
+Your progress stays on the reader and does not go to Anki. A newer file of the same deck keeps your progress.
+The numbers under **Settings** (such as New Cards per Day) count for these decks.
+
+To remove a deck, delete its file in `/flashcards`. Its progress stays, in case you put the file back.
 
 ## The deck list
 
@@ -397,6 +441,13 @@ In `/plugins/flashcards/`:
 | `fonts/`, `hyphenation.bin`, `translations.bin` | Fonts, hyphenation patterns, translations |
 
 `config.json` can also be written by hand; the settings screen writes the same keys.
+
+In `/flashcards/`, for decks without a server:
+
+| File | What it holds |
+|---|---|
+| `<deck>.deck` | A deck from the Anki add-on or the Anki Converter |
+| `<deck>.reviews` | Your reviews of a deck from the add-on, until the next sync with Anki. Do not delete it |
 
 ## Limits
 

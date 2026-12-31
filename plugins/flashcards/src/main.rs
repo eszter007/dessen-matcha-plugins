@@ -14,6 +14,7 @@ mod html;
 mod hyph;
 mod i18n;
 mod icons;
+mod filedeck;
 mod mined;
 mod pack;
 mod png;

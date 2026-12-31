@@ -15,6 +15,9 @@ Setup: open Flashcards, choose the settings icon at the right of the title,
 then Flashcards Sync: enter the server address, its key and your Anki or
 Migaku decks. Back on the deck list, choose Sync Flashcards.
 
+Without a server: the Anki add-on "Sync with Flashcards Plugin" syncs with the
+SD card, and a web page makes a deck from an .apkg file. See the guide below.
+
 Needs a board with PSRAM (2.5 MB of app memory) and about 70 MB on the SD card.
 It works with matcha-reader, CrossPoint and other CrossPoint forks with
 Dessen 0.2 plugin support.
