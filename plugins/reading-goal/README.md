@@ -17,10 +17,19 @@ Finish a book by a date, and collect stamps on the way. For matcha-reader and Cr
 
 [User guide](docs/GUIDE.md)
 
-## Private
+## Copyright
 
-The station stamps belong to the railways and towns, and the source of the flower pattern is not known. Do not push `art.bin`, the pictures in
-`docs/img` or the pictures in `tests/golden`, and do not put them in a release.
+The MIT license of this repository covers the code of Reading Goal, not the pictures.
+
+The designs of the station stamps belong to the railways, towns and other rights holders. Characters on some stamps
+belong to their owners. The pictures come from [japan-ekistamp.com](https://japan-ekistamp.com). This project is not
+connected to any of them and none of them has endorsed it.
+
+This applies to `art.bin` and to the screenshots in `docs/img` and `tests/golden`. Please do not reuse these pictures
+without permission from the rights holders.
+
+If you own one of the designs and want it removed, open an
+[issue](https://github.com/eszter007/dessen-matcha-plugins/issues) and it will be taken out.
 
 ## Build
 
