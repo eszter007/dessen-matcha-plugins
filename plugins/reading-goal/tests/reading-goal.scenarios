@@ -1,0 +1,54 @@
+# Reading Goal's screens. `dsn test --app build/tests` puts the app in build/tests/reading-goal.
+# The clock stands at Monday, 24 November 2025.
+app = reading-goal
+board = both
+sizes = 480x800 528x792 552x768 600x1024
+
+walk new fs=../../../build/tests/reading-goal,fixtures/new expect="No goal yet" :
+walk pick fs=../../../build/tests/reading-goal,fixtures/new expect="Choose a book" : @"New goal"
+walk pick-2 fs=../../../build/tests/reading-goal,fixtures/new expect="Momo" : @"New goal" @More
+walk pick-finished fs=../../../build/tests/reading-goal,fixtures/new expect="Momo" : @"New goal" @More @Momo
+walk pick-empty fs=../../../build/tests/reading-goal,fixtures/empty-shelf expect="No books here" : @"New goal"
+walk setup fs=../../../build/tests/reading-goal,fixtures/new expect="Reading days" : @"New goal" @こころ
+walk setup-long fs=../../../build/tests/reading-goal,fixtures/new expect="Reading days" : @"New goal" @More @"A Very Long Title That Does Not Fit"
+walk setup-date fs=../../../build/tests/reading-goal,fixtures/new expect="Finish by" : @"New goal" @こころ @Later @Later @Later @Later @Later @Later @Later @Earlier @土 @日
+walk start fs=../../../build/tests/reading-goal,fixtures/new expect="to the Monday stamp" : @"New goal" @こころ @Start
+walk start-by-keys board=buttons fs=../../../build/tests/reading-goal,fixtures/new expect="to the Monday stamp" : c c c
+walk card fs=../../../build/tests/reading-goal,fixtures/reading expect="to the Monday stamp" :
+walk books fs=../../../build/tests/reading-goal,fixtures/reading expect="Your books" : @Books
+walk edit fs=../../../build/tests/reading-goal,fixtures/reading expect="Your goal" : @Books @"Die Verwandlung"
+walk remove-ask fs=../../../build/tests/reading-goal,fixtures/reading expect="Press again to remove" : @Books @"Die Verwandlung" @"Remove goal"
+walk remove fs=../../../build/tests/reading-goal,fixtures/reading expect="Your books" : @Books @"Die Verwandlung" @"Remove goal" @"Press again to remove"
+walk remove-not fs=../../../build/tests/reading-goal,fixtures/reading expect="Remove goal" : @Books @"Die Verwandlung" @"Remove goal" @Later
+walk calendar fs=../../../build/tests/reading-goal,fixtures/reading expect="November 2025" : @Calendar
+walk calendar-before fs=../../../build/tests/reading-goal,fixtures/reading expect="October 2025" : @Calendar @"Month before"
+walk cover fs=../../../build/tests/reading-goal,fixtures/reading : @"Stamp book"
+walk line fs=../../../build/tests/reading-goal,fixtures/reading expect="14 of 250" : @"Stamp book" t240,300
+walk album fs=../../../build/tests/reading-goal,fixtures/reading expect="1 of 15" : @"Stamp book" t240,300 @Kanto
+walk album-2 fs=../../../build/tests/reading-goal,fixtures/reading expect="2 of 15" : @"Stamp book" t240,300 @Kanto <
+walk album-last fs=../../../build/tests/reading-goal,fixtures/reading expect="1 of 1" : @"Stamp book" t240,300 @Taiwan
+walk stamp fs=../../../build/tests/reading-goal,fixtures/reading expect="4 of 250" : @"Stamp book" t240,300 @Kanto @Chibaminato
+walk stamp-back fs=../../../build/tests/reading-goal,fixtures/reading expect="1 of 15" : @"Stamp book" t240,300 @Kanto @Chibaminato b
+walk reached fs=../../../build/tests/reading-goal,fixtures/reached expect="Goal reached!" :
+walk reached-done fs=../../../build/tests/reading-goal,fixtures/reached expect="Done for today" : @Done
+walk choose fs=../../../build/tests/reading-goal,fixtures/finished expect="Book finished!" :
+walk choose-3 fs=../../../build/tests/reading-goal,fixtures/finished expect="Book finished!" : t400,580
+walk choose-later fs=../../../build/tests/reading-goal,fixtures/finished expect="Choose a stamp" : b
+walk collect fs=../../../build/tests/reading-goal,fixtures/finished expect="15 of 250" : @"Stamp it"
+walk collect-back fs=../../../build/tests/reading-goal,fixtures/finished expect="to the Monday stamp" : @"Stamp it" b
+walk collect-by-keys board=buttons fs=../../../build/tests/reading-goal,fixtures/finished expect="15 of 250" : n n c p p c
+walk away fs=../../../build/tests/reading-goal,fixtures/away expect="to the Monday stamp" :
+walk away-calendar fs=../../../build/tests/reading-goal,fixtures/away expect="November 2025" : @Calendar
+walk late fs=../../../build/tests/reading-goal,fixtures/late expect="Date passed" :
+walk late-books fs=../../../build/tests/reading-goal,fixtures/late expect="A day off" : @Books
+walk no-length fs=../../../build/tests/reading-goal,fixtures/no-length expect="About 4%" :
+walk six fs=../../../build/tests/reading-goal,fixtures/six expect="Your books" : @Books @More
+walk six-line fs=../../../build/tests/reading-goal,fixtures/six expect="249 of 250" : @"Stamp book" t240,300
+walk keys-line board=buttons fs=../../../build/tests/reading-goal,fixtures/reading expect="6 of 60" : n n c c n n c
+walk keys-card board=buttons fs=../../../build/tests/reading-goal,fixtures/reading : n n
+walk keys-setup board=buttons fs=../../../build/tests/reading-goal,fixtures/reading : c n n n n
+walk broken fs=../../../build/tests/reading-goal,fixtures/broken expect="can't be read" :
+walk broken-go fs=../../../build/tests/reading-goal,fixtures/broken expect="No goal yet" : c
+walk no-art fs=fixtures/new expect="art.bin is missing" :
+walk landscape sizes=800x480 fs=../../../build/tests/reading-goal,fixtures/new expect="needs the reader upright" :
+walk leave fs=../../../build/tests/reading-goal,fixtures/reading : b

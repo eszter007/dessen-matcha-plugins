@@ -38,6 +38,15 @@ dist/%/app.bin: plugins/%/Cargo.toml plugins/%/.cargo/config.toml plugins/%/src/
 	cp plugins/$*/device.json plugins/$*/README.md dist/$*/
 	$(RISCV)objcopy -O binary build/rust/riscv32im-unknown-none-elf/release/$* $@
 
+# Reading Goal: three files on the card. Its pictures are one file, made by plugins/reading-goal/tools.
+dist/reading-goal/app.bin: $(wildcard plugins/reading-goal/src/*.rs) plugins/reading-goal/Cargo.toml plugins/reading-goal/.cargo/config.toml \
+                           plugins/reading-goal/app.json plugins/reading-goal/art.bin
+	@mkdir -p build dist/reading-goal
+	cd plugins/reading-goal && $(CARGO) build --release --target-dir ../../build/rust
+	cp plugins/reading-goal/app.json dist/reading-goal/manifest.json
+	cp plugins/reading-goal/art.bin dist/reading-goal/
+	$(RISCV)objcopy -O binary build/rust/riscv32im-unknown-none-elf/release/reading-goal $@
+
 dist/ticket/app.bin: plugins/ticket/ticket.ld tools/pack_ticket.py
 dist/insights/app.bin: plugins/insights/insights.ld
 

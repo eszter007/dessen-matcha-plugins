@@ -1,0 +1,27 @@
+[package]
+name = "reading-goal"
+version = "0.1.0"
+edition = "2021"
+description = "Finish a book by a date and collect Japanese station stamps"
+license = "MIT"
+publish = false
+
+[[bin]]
+name = "reading-goal"
+path = "src/main.rs"
+test = false
+bench = false
+
+# For the screen tests: says what is drawn where.
+[features]
+screens = []
+
+[dependencies]
+dessen = { path = "../../dessen/sdk/rust" }
+
+[profile.release]
+opt-level = "z"
+panic = "abort"
+lto = true
+codegen-units = 1
+debug = false
