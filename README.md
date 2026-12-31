@@ -116,12 +116,7 @@ apps in [`dist/`](dist) are built from the current source, for Dessen 0.2.0 (`de
 
 ## Copyright
 
-The code is under the [MIT license](LICENSE). The license does not cover the pictures in Reading Goal.
+The code is under the [MIT license](LICENSE). The license does not cover the assets in Reading Goal.
 
 The designs of the station stamps belong to the railways, towns and other rights holders. Characters on some stamps
-belong to their owners. The pictures come from [japan-ekistamp.com](https://japan-ekistamp.com). This project is not
-connected to any of them and none of them has endorsed it. Please do not reuse the pictures without permission from the
-rights holders.
-
-If you own one of the designs and want it removed, open an
-[issue](https://github.com/eszter007/dessen-matcha-plugins/issues) and it will be taken out.
+belong to their owners. The stamps come from [japan-ekistamp.com](https://japan-ekistamp.com). 
