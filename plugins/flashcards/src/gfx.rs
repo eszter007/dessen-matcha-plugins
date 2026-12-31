@@ -171,18 +171,21 @@ pub fn blit(c: &Canvas, x: i32, y: i32, color: u32) {
 // ---------------------------------------------------------------- fonts
 // A face is an entry of a pack in fonts/ (pack.rs), in blocks of 256 code points: u16 count, count x
 // {u16 low, u8 w, u8 h, u16 advance (12.4), i16 left, i16 top, u32 offset}, then 1-bit bitmaps. The
-// big CJK faces' blocks end after the table: the offsets are the bitmaps' places in the pack.
-const FACE_DIR: [&str; 53] = [
+// big CJK and the symbol faces' blocks end after the table: the offsets are the bitmaps' places in the pack.
+const FACE_DIR: [&str; 60] = [
     "s", "r10", "b10", "r12", "b12", "j8", "j12", "c8", "c12", "n14", "n14b", "k14", "hero", "n18b", "n12", "n12b", "n12i", "sp", "spk",
     "spmj", "spkj", "spkt", "spkk", "k14j", "k14t", "k14k", "sym",
     "n14i", "n18", "n24", "n24b", "k20", "k20j", "k20t", "k20k",
     "ar8", "ar10", "ar10b", "ar12", "ar12b", "ar14", "ar14b", "ar18", "ar24", "he12", "he14", "he14b", "he18", "he24",
     "k32", "k32j", "k32t", "k32k",
+    "sy8", "sy10", "sy12", "sy14", "sy18", "sy24", "sy32",
 ];
-const FACE_ASC: [i32; 53] = [16, 20, 20, 24, 24, 20, 29, 20, 29, 32, 32, 34, 101, 41, 27, 27, 27, 89, 87, 67, 87, 87, 87, 34, 34, 34, 32,
+const FACE_ASC: [i32; 60] = [16, 20, 20, 24, 24, 20, 29, 20, 29, 32, 32, 34, 101, 41, 27, 27, 27, 89, 87, 67, 87, 87, 87, 34, 34, 34, 32,
     32, 41, 54, 54, 49, 49, 49, 49,
     24, 29, 29, 35, 35, 40, 40, 53, 69, 27, 31, 31, 41, 54,
-    78, 78, 78, 78];
+    78, 78, 78, 78,
+    20, 24, 29, 34, 44, 58, 77,
+];
 const S: u8 = 0;
 const R10: u8 = 1;
 const B10: u8 = 2;
@@ -240,6 +243,7 @@ const K32: u8 = 49;
 const K32J: u8 = 50;
 const K32T: u8 = 51;
 const K32K: u8 = 52;
+const SY8: u8 = 53; // the first of the seven symbol faces
 
 /// A text style: its face, the faces it falls back to, and whether borrowed glyphs are thickened.
 #[derive(Clone, Copy)]
@@ -435,6 +439,14 @@ fn glyph_lookup(face: u8, cp: u32) -> Option<Glyph> {
     }
     None
 }
+/// Arrows, maths signs and shapes: Noto Sans JP at about the style's size.
+fn symbol(st: Style, cp: u32) -> Option<Glyph> {
+    if !(0x2190..0x2800).contains(&cp) {
+        return None;
+    }
+    let i = match st.line_h { ..=20 => 0, 21..=26 => 1, 27..=36 => 2, 37..=46 => 3, 47..=60 => 4, 61..=75 => 5, _ => 6 };
+    glyph_in(SY8 + i, cp)
+}
 /// The glyph for `c`, and whether a fallback face supplied it.
 fn glyph(st: Style, c: char) -> Option<(Glyph, bool)> {
     let cp = c as u32;
@@ -446,6 +458,12 @@ fn glyph(st: Style, c: char) -> Option<(Glyph, bool)> {
         SPK => match unsafe { SCRIPT } { Script::Sc => SPK, Script::Tc => SPKT, Script::Jp => SPKJ, Script::Kr => SPKK },
         _ => f,
     };
+    // The card faces hold empty boxes for the arrows and some shapes.
+    if st.face >= CARD_FACE0 {
+        if let Some(g) = symbol(st, cp) {
+            return Some((g, true));
+        }
+    }
     if let Some(g) = glyph_in(lang(st.face), cp) {
         return Some((g, false));
     }
@@ -478,7 +496,7 @@ fn glyph(st: Style, c: char) -> Option<(Glyph, bool)> {
         };
         return glyph_in(f, cp).map(|g| (g, false));
     }
-    glyph_in(SYM, cp).map(|g| (g, true))
+    symbol(st, cp).or_else(|| glyph_in(SYM, cp)).map(|g| (g, true))
 }
 
 static mut SCRIPT: Script = Script::Sc;
@@ -502,7 +520,7 @@ pub fn detect_script<'a>(texts: impl Iterator<Item = &'a str> + Clone) -> Script
 
 /// The face's ascender: how far below a line's top its baseline sits.
 /// The first face of the card renderer's table (cardfaces.rs), after the built-in ones.
-pub const CARD_FACE0: u8 = 53;
+pub const CARD_FACE0: u8 = 60;
 fn face_dir(face: u8) -> &'static str {
     if face >= CARD_FACE0 { crate::cardfaces::FACES[(face - CARD_FACE0) as usize].0 } else { FACE_DIR[face as usize] }
 }
@@ -517,6 +535,7 @@ fn face_pack(face: u8) -> &'static str {
         [b'c', b'n', ..] => "fonts/sans.bin",
         [b'a', b'r', ..] => "fonts/arabic.bin",
         [b'h', b'e', b'1' | b'2', ..] => "fonts/hebrew.bin",
+        [b's', b'y', b'0'..=b'9', ..] => "fonts/symbols.bin",
         _ => "fonts/ui.bin",
     }
 }

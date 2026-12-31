@@ -24,7 +24,9 @@ A face can also be rasterized from an OpenType font, the way matcha's fontconver
       arabic  Arabic, its supplement and presentation forms A and B
       hebrew  Hebrew and its presentation forms
       text    Latin with Vietnamese, Greek, Cyrillic, marks and punctuation (card text)
+      symbols arrows, maths signs, shapes and symbols (U+2190-27FF without box drawing)
       latin   Basic Latin, Latin-1, Latin Extended-A/B and general punctuation
+A variable font takes its weight after the path: @font.ttf@400:points:...
 
 usage: matcha_fonts.py <matcha-reader checkout> <out dir> face=header[:min-max] ...
 """
@@ -141,6 +143,8 @@ def charset(name):
         return (list(range(0x20, 0x250)) + list(range(0x0300, 0x0370)) + list(range(0x0370, 0x0400)) + list(range(0x0400, 0x0530))
                 + list(range(0x1E00, 0x1F00)) + list(range(0x2000, 0x2070)) + list(range(0x20A0, 0x20C0)) + list(range(0x2100, 0x2200))
                 + list(range(0x2190, 0x2200)) + [0x25CF, 0x25CB, 0x25A0, 0x25A1, 0x2022, 0x2713, 0x2717])
+    if name == 'symbols':
+        return list(range(0x2190, 0x2500)) + list(range(0x25A0, 0x2800))
     if name == 'latin':
         return list(range(0x20, 0x250)) + list(range(0x2000, 0x2070))
     out = []
@@ -164,7 +168,10 @@ def charset(name):
 
 def rasterize(path, points, skip, setname='cjk'):
     from PIL import ImageFont
+    path, _, weight = path.partition('@')
     font = ImageFont.truetype(path, round(points * 150 / 72))
+    if weight:
+        font.set_variation_by_axes([int(weight)])
     ascent, descent = font.getmetrics()
     cps, glyphs = [], {}
     for cp in charset(setname):

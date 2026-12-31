@@ -9,7 +9,8 @@ Noto Sans (card text, 12-40 pt); k20*/ and k32*/ from Noto Sans CJK SC/JP/TC/KR;
 Sans Arabic and Noto Sans Hebrew (SIL Open Font License 1.1, notofonts); k14j/,
 k14t/ and k14k/ from Noto Sans CJK JP, TC and KR set its text in those languages. tc.bin marks
 the ideographs only Traditional Chinese uses. All from github.com/notofonts/noto-cjk, SIL Open
-Font License 1.1, as Noto Sans CJK below. Their licences follow.
+Font License 1.1, as Noto Sans CJK below. sy*/ (arrows, maths signs, symbols) from Noto Sans JP, same
+licence. Their licences follow.
 
 ========================================================================
 NotoSans and NotoSansExtended

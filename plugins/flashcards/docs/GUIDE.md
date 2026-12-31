@@ -188,6 +188,8 @@ What the renderer handles:
 - **Blocks:** margins and padding, borders as rules (a left border as a bar, as in blockquotes),
   background bands, `text-align`, numbered and nested lists, tables with columns sized to their
   content, `<hr>`, `<br>`, `display: none`.
+- **Symbols:** arrows (→ ⇒ ⇌), maths signs (≠ ≤ ∞ ∑), numbers in circles (①) and shapes (■ ★ ✓),
+  at the size of the text.
 - **Ruby:** furigana (Anki's `{{furigana:...}}`) and pinyin over their words.
 - **Pictures:** sized by `width`/`height` attributes or CSS; small ones (icons, stars) sit in the
   line. They are stored as 1-bit pictures, dithered.

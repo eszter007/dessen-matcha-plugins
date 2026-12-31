@@ -23,15 +23,16 @@ from concurrent.futures import ProcessPoolExecutor
 
 GROUPS = [
     ('cjk-14', r'k14.?'), ('cjk-20', r'k20.?'), ('cjk-32', r'k32.?'), ('cjk-serif', r'sp(k.?|mj)'),
-    ('serif', r'cs\d.*'), ('sans', r'cn\d.*'), ('arabic', r'ar\d.*'), ('hebrew', r'he\d.*'), ('ui', r'.*'),
+    ('serif', r'cs\d.*'), ('sans', r'cn\d.*'), ('arabic', r'ar\d.*'), ('hebrew', r'he\d.*'),
+    ('symbols', r'sy\d.*'), ('ui', r'.*'),
 ]
-SQUEEZED = ('cjk-32', 'cjk-serif')
+SQUEEZED = ('cjk-32', 'cjk-serif', 'symbols')
 ENTRY = 14
 DIRS_MAX = 8192  # pack.rs reads a pack's entries and directories in one go of this size
 
 
 def by_glyph(group, blk):
-    """The big CJK faces: a card needs a glyph or two of a block. The text sizes' kana are read
+    """The big CJK faces and the symbols: a card needs a glyph or two of a block. The text sizes' kana are read
     whole, as a Japanese card needs most of them."""
     return group in SQUEEZED or group in ('cjk-14', 'cjk-20') and blk != 0x30
 
