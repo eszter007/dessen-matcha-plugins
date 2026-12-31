@@ -93,10 +93,14 @@ the stamp of that weekday. Finish the book and you choose a real Japanese statio
 
 <table>
 <tr>
+<td align="center"><img src="plugins/reading-goal/docs/img/cover.png" width="180" alt="The stamp book"><br>The stamp book</td>
 <td align="center"><img src="plugins/reading-goal/docs/img/today.png" width="180" alt="Today"><br>Today</td>
 <td align="center"><img src="plugins/reading-goal/docs/img/goal-reached.png" width="180" alt="A day stamp"><br>A day stamp</td>
+</tr>
+<tr>
 <td align="center"><img src="plugins/reading-goal/docs/img/book-finished.png" width="180" alt="A finished book"><br>A finished book</td>
-<td align="center"><img src="plugins/reading-goal/docs/img/regions.png" width="180" alt="The stamp book"><br>The stamp book</td>
+<td align="center"><img src="plugins/reading-goal/docs/img/regions.png" width="180" alt="The nine regions"><br>The nine regions</td>
+<td align="center"><img src="plugins/reading-goal/docs/img/album.png" width="180" alt="Station stamps"><br>Station stamps</td>
 </tr>
 </table>
 
