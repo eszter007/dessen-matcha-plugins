@@ -5,14 +5,14 @@ matcha's Flashcards as a Dessen plugin for
 [CrossPoint](https://github.com/crosspoint-reader/crosspoint-reader) and other CrossPoint forks with
 Dessen plugin support. It reviews cards on the e-reader with FSRS-5. The cards can come from these places:
 
-**Without a server or Wi-Fi**
+**Manual, no server**
 
 - [**Words you saved in matcha-reader**](#words-mined-in-matcha-the-spine-card), or
   [a word list you make yourself](#make-your-own-word-list). You need nothing else.
 - **Your Anki decks, with the SD card** (new in 0.1.2). You need Anki on a computer and [the Anki add-on](#sync-with-the-sd-card).
 - **An Anki deck file (`.apkg`), without Anki** (new in 0.1.2). You need [the Anki Converter](#a-deck-file-without-anki), a web page.
 
-**Over Wi-Fi, with a server**
+**With your own server, over Wi-Fi**
 
 - **Your Anki decks.** You need [matcha-anki-server](https://github.com/eszter007/matcha-anki-server) and
   [the sync](#set-up-the-sync).
