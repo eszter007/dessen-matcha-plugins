@@ -7,9 +7,12 @@ matcha's Insights screen as a Dessen plugin for
 [CrossPoint](https://github.com/crosspoint-reader/crosspoint-reader) and other CrossPoint forks with
 Dessen plugin support: how much and how often you read.
 
-*Screenshots from the Dessen VM with a demo reading history.*
-
 ## What it shows
+
+<p>
+<img src="img/insights.png" width="200" alt="Streak and totals">
+<img src="img/insights-calendar.png" width="200" alt="Calendar">
+</p>
 
 - **Streak and this week:** the days in a row you read, the minutes read this week, and which
   days of the week you read.

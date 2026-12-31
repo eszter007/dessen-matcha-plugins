@@ -1,4 +1,6 @@
-Insights
+# Insights
+
+<img src="https://raw.githubusercontent.com/eszter007/dessen-matcha-plugins/main/plugins/insights/docs/img/header.png" alt="Insights: how much you read">
 
 Matcha's Insights screen as a plugin: streak and this week, books finished,
 days read, total time, longest streak, sessions and average session, a month
@@ -26,3 +28,5 @@ Settings. With any other Home there is no bar, and on a touch
 device a back arrow closes the app.
 Tap a tab, or press Down past the last book row to move into the bar, Up/Down
 to pick a tab and Confirm to switch.
+
+[User guide](https://github.com/eszter007/dessen-matcha-plugins/blob/main/plugins/insights/docs/GUIDE.md)

@@ -1,4 +1,6 @@
-Ticket
+# Ticket
+
+<img src="https://raw.githubusercontent.com/eszter007/dessen-matcha-plugins/main/plugins/ticket/docs/img/header.png" alt="Ticket: a ticket for every book you finish">
 
 Matcha's end-of-book screen as a plugin: the finished book as a ticket torn in
 two, the cover and title on one half with a 読了 stamp (读完, 讀完 or 睇完 for
@@ -19,3 +21,5 @@ Works with matcha-reader, CrossPoint and other CrossPoint forks with
 Dessen 0.2 plugin support, on every board. On a board without PSRAM (X3, X4) a
 book has its cover on the ticket if the firmware has already made one, for
 example for the Home screen.
+
+[User guide](https://github.com/eszter007/dessen-matcha-plugins/blob/main/plugins/ticket/docs/GUIDE.md)

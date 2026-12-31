@@ -8,8 +8,6 @@ matcha's end-of-book screen as a Dessen plugin for
 Dessen plugin support: when you finish a book, you get a ticket for it.
 There are two styles, a flight ticket (the default) and matcha's ticket torn in two.
 
-*Screenshots from the Dessen VM with test books and a demo reading history.*
-
 ## Change the style
 
 Open Ticket from **Home → Plugins** (**Settings → Plugins** in matcha-reader's Cover Grid theme) and
@@ -19,10 +17,17 @@ kept. At the end of a book the ticket has no settings button.
 
 ## The flight ticket
 
+<img src="img/ticket-flight.png" width="200" alt="Flight ticket">
+
 The day you started and the day you finished, the book with its cover, the reading time, the days
 to finish, the days read, the sessions and the average session. The stub has your book number.
 
 ## The torn ticket
+
+<p>
+<img src="img/ticket-ja.png" width="200" alt="Torn ticket of a Japanese book">
+<img src="img/ticket-en.png" width="200" alt="Torn ticket of an English book">
+</p>
 
 - **The top half:** the book's cover and title, with matcha's stamp: 読了 (Japanese and most
   languages), 读完 (Simplified Chinese), 讀完 (Traditional Chinese) or 睇完 (Cantonese), and the

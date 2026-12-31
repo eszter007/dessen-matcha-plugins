@@ -1,4 +1,6 @@
-Flashcards
+# Flashcards
+
+<img src="https://raw.githubusercontent.com/eszter007/dessen-matcha-plugins/main/plugins/flashcards/docs/img/header.png" alt="Flashcards: the words you save while you read">
 
 Matcha's Flashcards as a plugin, written in Rust: your Anki and Migaku decks,
 and the words you mined in matcha, reviewed with FSRS-5 and Anki's learning
@@ -23,5 +25,4 @@ It works with matcha-reader, CrossPoint and other CrossPoint forks with
 Dessen 0.2 plugin support.
 The screens follow the firmware's language.
 
-User guide with screenshots:
-https://github.com/eszter007/dessen-matcha-plugins/blob/main/plugins/flashcards/docs/GUIDE.md
+[User guide](https://github.com/eszter007/dessen-matcha-plugins/blob/main/plugins/flashcards/docs/GUIDE.md)

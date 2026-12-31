@@ -300,7 +300,7 @@ Traditional Chinese uses means Traditional, else Simplified.
 ## Mined words before they reach Anki
 
 <p>
-<img src="img/mined-local.png" width="200" alt="Local decks">
+<img src="img/mined-local.png" width="200" alt="Local decks of saved words">
 <img src="img/mined-ja-front.png" width="200" alt="A local Japanese word">
 <img src="img/mined-ja-back.png" width="200" alt="Its back">
 </p>

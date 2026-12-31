@@ -67,7 +67,7 @@ the Noto CJK fonts from [notofonts/noto-cjk](https://github.com/notofonts/noto-c
 `python3 tools/make_headers.py` draws the header picture of each plugin from its `docs/header.json` (name, text, colours,
 screens), and the one of the main README. It needs Google Chrome.
 
-The book covers in the pictures of Tab Bar and Ticket are old covers and prints in the public domain, from
+The book covers and art in the pictures are old covers and prints in the public domain, from
 [Wikimedia Commons](https://commons.wikimedia.org).
 
 ## Notes for Dessen apps

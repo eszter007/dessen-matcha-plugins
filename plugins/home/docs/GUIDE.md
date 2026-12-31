@@ -7,6 +7,8 @@ matcha's Home screen as a home launcher for
 [CrossPoint](https://github.com/crosspoint-reader/crosspoint-reader) and other CrossPoint forks with
 Dessen plugin support. On the device, the app is called **Matcha**.
 
+<img src="img/home.png" width="200" alt="The Home screen with seven books">
+
 - **Top:** the book you are reading, with its cover, title, author and progress.
 - **Grid:** the next six books, recently opened first, then recently added.
   A book you have never opened has a **New** tab on its cover.
