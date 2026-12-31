@@ -5,12 +5,14 @@ Four apps for e-readers that run [matcha-reader](https://github.com/eszter007/ma
 support. Each one works on its own, but they are made to be
 used together.
 
-<p>
-<img src="../plugins/home/docs/img/home.png" width="180" alt="Home">
-<img src="../plugins/insights/docs/img/insights.png" width="180" alt="Insights">
-<img src="../plugins/flashcards/docs/img/mined-local.png" width="180" alt="Flashcards">
-<img src="../plugins/ticket/docs/img/ticket-flight.png" width="180" alt="Ticket">
-</p>
+<table>
+<tr>
+<td align="center"><img src="../plugins/home/docs/img/home.png" width="180" alt="Matcha"><br><a href="#matcha">Matcha</a></td>
+<td align="center"><img src="../plugins/insights/docs/img/insights.png" width="180" alt="Insights"><br><a href="#insights">Insights</a></td>
+<td align="center"><img src="../plugins/flashcards/docs/img/spine-ja-front.png" width="180" alt="Flashcards"><br><a href="#flashcards">Flashcards</a></td>
+<td align="center"><img src="../plugins/ticket/docs/img/ticket-ja.png" width="180" alt="Ticket"><br><a href="#ticket">Ticket</a></td>
+</tr>
+</table>
 
 | App | What it does | Runs on |
 |---|---|---|
@@ -50,18 +52,22 @@ card, and replace the files that are already there. Do not drag the whole folder
 | Go back | Tap the arrow, or swipe right from the left edge | Back |
 | Leave the app | Go Home, as in the firmware | Hold Back for one second |
 
-Matcha has a tab bar at the bottom: Home, Library, Transfer, Insights, Flashcards and Settings. Insights and Flashcards
-are in it only when they are installed. On matcha-reader, **Settings → Plugins → Show in Tab Bar** adds a Plugins tab
-before Settings (off by default). The Insights and Flashcards apps show the same bar when your Home has it: with
-Matcha as the Home Launcher, or on matcha-reader with the built-in Home in the Cover Grid theme. Without the Insights app, the
-Insights tab in Flashcards opens matcha-reader's own Insights; on a version that cannot do that, Flashcards has no
-tab bar. With any other Home they
-have no tab bar, and on a touch device a back arrow beside the title closes the app. With buttons, go down past the last item to reach the
-tab bar.
+### The tab bar
+
+Matcha has a tab bar at the bottom: Home, Library, Transfer, Insights, Flashcards and Settings. With buttons, go down
+past the last item to reach it.
+
+- Insights and Flashcards are in the bar only when they are installed.
+- The Insights and Flashcards apps show the same bar when your Home has it: with Matcha as the Home Launcher, or on
+  matcha-reader with the built-in Home in the Cover Grid theme.
+- With any other Home they have no bar. On a touch device, a back arrow beside the title closes the app.
+- On matcha-reader, **Settings → Plugins → Show in Tab Bar** adds a Plugins tab before Settings (off by default).
+- Without the Insights app, the Insights tab in Flashcards opens matcha-reader's own Insights. On a version that cannot
+  do that, Flashcards has no tab bar.
 
 ## Matcha
 
-<img src="../plugins/home/docs/img/home.png" width="240" alt="Home">
+<img src="../plugins/home/docs/img/home.png" width="180" alt="Home">
 
 To use it as your Home screen, choose **Settings → Display → Home Launcher → Matcha**. The default is the built-in Home.
 
@@ -77,10 +83,12 @@ To go back to the built-in Home, set Home Launcher to the first entry, **Default
 
 ## Insights
 
-<p>
-<img src="../plugins/insights/docs/img/insights.png" width="240" alt="Insights">
-<img src="../plugins/insights/docs/img/insights-calendar.png" width="240" alt="Calendar and books">
-</p>
+<table>
+<tr>
+<td align="center"><img src="../plugins/insights/docs/img/insights.png" width="180" alt="Streak and totals"><br>Streak and totals</td>
+<td align="center"><img src="../plugins/insights/docs/img/insights-calendar.png" width="180" alt="Calendar and books"><br>Calendar and books</td>
+</tr>
+</table>
 
 - **At the top:** the days in a row you read, the minutes this week, and totals such as books finished and reading time.
 - **Calendar:** the days you read are filled in. The arrows change the month.
@@ -96,13 +104,6 @@ sessions until the app collects them.
 
 ## Flashcards
 
-<p>
-<img src="../plugins/flashcards/docs/img/mined-local.png" width="180" alt="Decks">
-<img src="../plugins/flashcards/docs/img/spine-ja-front.png" width="180" alt="Front of a saved word">
-<img src="../plugins/flashcards/docs/img/spine-ja-back.png" width="180" alt="Back of a saved word">
-<img src="../plugins/flashcards/docs/img/anki-kaishi-back.png" width="180" alt="An Anki card">
-</p>
-
 Flashcards reviews Anki decks, Migaku decks or a word list: words you saved in matcha, or a list you made yourself. Use one
 of them, or any combination. None of them needs the others.
 
@@ -111,6 +112,14 @@ of them, or any combination. None of them needs the others.
 This needs no server and no Wi-Fi. matcha saves each word with its sentence in
 `/sentence-mining/sentences-<language>.csv` on the SD card. Flashcards reads these files every time it opens and shows
 one deck per language, for example **Mined German**.
+
+<table>
+<tr>
+<td align="center"><img src="../plugins/flashcards/docs/img/mined-local.png" width="180" alt="One deck per language"><br>One deck per language</td>
+<td align="center"><img src="../plugins/flashcards/docs/img/spine-ja-front.png" width="180" alt="Front"><br>Front</td>
+<td align="center"><img src="../plugins/flashcards/docs/img/spine-ja-back.png" width="180" alt="Back"><br>Back</td>
+</tr>
+</table>
 
 CrossPoint cannot save words, but it can review them: put the CSV files from matcha in `/sentence-mining`.
 
@@ -121,12 +130,14 @@ You can also [make your own word list](../plugins/flashcards/docs/GUIDE.md#make-
 Anki cards keep the layout of their note type, with pictures, furigana, tables and formulas. Pictures are shown in
 black and white.
 
-<p>
-<img src="../plugins/flashcards/docs/img/anki-picture-back.png" width="180" alt="Vocabulary card with a picture, furigana and a sentence">
-<img src="../plugins/flashcards/docs/img/anki-diagram-back.png" width="180" alt="Diagram card with a table, back">
-<img src="../plugins/flashcards/docs/img/anki-element-back.png" width="180" alt="Chemistry card with a table and formulas">
-<img src="../plugins/flashcards/docs/img/anki-hanzi-back.png" width="180" alt="Chinese card with pinyin and columns">
-</p>
+<table>
+<tr>
+<td align="center"><img src="../plugins/flashcards/docs/img/anki-picture-back.png" width="180" alt="Vocabulary"><br>Vocabulary</td>
+<td align="center"><img src="../plugins/flashcards/docs/img/anki-diagram-back.png" width="180" alt="Diagram"><br>Diagram</td>
+<td align="center"><img src="../plugins/flashcards/docs/img/anki-element-back.png" width="180" alt="Chemistry"><br>Chemistry</td>
+<td align="center"><img src="../plugins/flashcards/docs/img/anki-hanzi-back.png" width="180" alt="Chinese characters"><br>Chinese characters</td>
+</tr>
+</table>
 
 There are three ways to get the decks on the device:
 
@@ -154,6 +165,14 @@ keep the reviews you already did. **Mined Words To** chooses Anki (the default) 
 
 ### Reviewing
 
+<table>
+<tr>
+<td align="center"><img src="../plugins/flashcards/docs/img/anki-kaishi-front.png" width="180" alt="Front: tap to turn"><br>Front: tap to turn</td>
+<td align="center"><img src="../plugins/flashcards/docs/img/anki-kaishi-back.png" width="180" alt="Back: choose a rating"><br>Back: choose a rating</td>
+<td align="center"><img src="../plugins/flashcards/docs/img/done.png" width="180" alt="All cards done"><br>All cards done</td>
+</tr>
+</table>
+
 1. Open a deck.
 2. Tap the card to see the answer, or press Confirm.
 3. Choose **Again**, **Hard**, **Good** or **Easy**. Below each one is the time until the card comes back. With buttons,
@@ -169,10 +188,12 @@ default), which pauses all decks. The options of an Anki deck are used instead o
 
 ## Ticket
 
-<p>
-<img src="../plugins/ticket/docs/img/ticket-flight.png" width="240" alt="Flight ticket">
-<img src="../plugins/ticket/docs/img/ticket-ja.png" width="240" alt="Torn ticket">
-</p>
+<table>
+<tr>
+<td align="center"><img src="../plugins/ticket/docs/img/ticket-flight.png" width="180" alt="Flight ticket"><br>Flight ticket</td>
+<td align="center"><img src="../plugins/ticket/docs/img/ticket-ja.png" width="180" alt="Torn ticket"><br>Torn ticket</td>
+</tr>
+</table>
 
 Ticket opens by itself when you turn past the last page of a book. In matcha-reader the
 numbers come from its own reading history. In CrossPoint they come from Insights, so install that too.
