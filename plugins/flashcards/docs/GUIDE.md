@@ -26,7 +26,7 @@ need Anki or Migaku to review a word list.
 <p>
 <img src="img/deck-list.png" width="200" alt="Deck list">
 <img src="img/spine-ja-front.png" width="200" alt="A mined Japanese word on the spine card">
-<img src="img/anki-kaishi-back.png" width="200" alt="An Anki vocabulary card with furigana">
+<img src="img/spine-de-back.png" width="200" alt="The back of a German word">
 <img src="img/done.png" width="200" alt="All caught up">
 </p>
 
@@ -161,7 +161,6 @@ To remove a deck, delete its file in `/flashcards`. Its progress stays, in case 
 
 <p>
 <img src="img/deck-list.png" width="200" alt="Deck list">
-<img src="img/mined-local.png" width="200" alt="Local decks of mined words">
 </p>
 
 The big number is everything due today across your decks; each row shows one deck's due and new
@@ -176,8 +175,8 @@ Back closes the plugin.
 ## Reviewing
 
 <p>
-<img src="img/anki-basic-front.png" width="200" alt="Front">
-<img src="img/anki-basic-back.png" width="200" alt="Back with the ratings">
+<img src="img/spine-zh-front.png" width="200" alt="Front">
+<img src="img/spine-zh-back.png" width="200" alt="Back with the ratings">
 <img src="img/done.png" width="200" alt="Session done">
 </p>
 

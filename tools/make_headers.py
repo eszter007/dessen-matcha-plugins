@@ -3,7 +3,7 @@
   python3 tools/make_headers.py            all
   python3 tools/make_headers.py insights   one
 
-Needs Google Chrome (CHROME= to point elsewhere) and a network connection for the font.
+Needs Google Chrome (CHROME= to point elsewhere) and a network connection for the fonts.
 """
 import json, os, subprocess, sys, tempfile
 from pathlib import Path
@@ -11,17 +11,18 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 CHROME = os.environ.get('CHROME', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome')
 MAIN = ['home', 'insights', 'flashcards', 'ticket', 'reading-goal']
-CSS = '''@import url("https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;900&display=block");
+CSS = '''@import url("https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,700&family=Zen+Maru+Gothic:wght@500&display=block");
 *{box-sizing:border-box;margin:0}
 body{width:1600px;height:680px;overflow:hidden;position:relative;font-family:"Zen Maru Gothic"}
-h1{font-size:76px;line-height:1.04;font-weight:900;letter-spacing:-.02em}
+h1,h2{font-family:Fraunces,serif;font-weight:700}
+h1{font-size:76px;line-height:1.04;letter-spacing:-.02em}
 p{font-size:31px;line-height:1.4;font-weight:500;margin-top:22px}
 .text{position:absolute;left:60px;top:0;width:440px;height:680px;display:flex;flex-direction:column;justify-content:center}
 .reader{position:absolute;background:#fbfaf6;border-radius:26px;padding:13px 13px 46px}
 .reader img{display:block;width:100%;border-radius:5px;outline:1px solid rgba(0,0,0,.16)}
 .reader:after{content:"";position:absolute;left:50%;bottom:20px;width:62px;height:6px;margin-left:-31px;border-radius:3px;background:rgba(0,0,0,.13)}
 .panel{position:absolute;top:0;width:320px;height:680px}
-.panel h2{position:absolute;top:44px;width:100%;text-align:center;font-size:37px;font-weight:900}'''
+.panel h2{position:absolute;top:44px;width:100%;text-align:center;font-size:38px}'''
 
 
 def reader(img, left, top, width, ink):

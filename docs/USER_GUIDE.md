@@ -160,8 +160,8 @@ keep the reviews you already did. **Mined Words To** chooses Anki (the default) 
 
 <table>
 <tr>
-<td align="center"><img src="../plugins/flashcards/docs/img/anki-kaishi-front.png" width="180" alt="Front: tap to turn"><br>Front: tap to turn</td>
-<td align="center"><img src="../plugins/flashcards/docs/img/anki-kaishi-back.png" width="180" alt="Back: choose a rating"><br>Back: choose a rating</td>
+<td align="center"><img src="../plugins/flashcards/docs/img/spine-de-front.png" width="180" alt="Front: tap to turn"><br>Front: tap to turn</td>
+<td align="center"><img src="../plugins/flashcards/docs/img/spine-de-back.png" width="180" alt="Back: choose a rating"><br>Back: choose a rating</td>
 <td align="center"><img src="../plugins/flashcards/docs/img/done.png" width="180" alt="All cards done"><br>All cards done</td>
 </tr>
 </table>
