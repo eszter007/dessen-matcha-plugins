@@ -141,8 +141,9 @@ To add or remove decks, click **Change Decks…** in the message at the end.
 ## A deck file without Anki
 
 If you do not use Anki, open the [Anki Converter](https://eszter007.github.io/matcha-reader-tools/anki.html) in a
-browser. It turns an `.apkg` file, for example a shared deck from AnkiWeb, into a deck for the reader. Unzip the
-download at the root of the SD card and open Flashcards.
+browser. It turns an `.apkg` file, for example a shared deck from AnkiWeb, into a deck for the reader. Put the
+downloaded `.deck` file into the folder `flashcards` on the SD card (make the folder if there is none) and open
+Flashcards.
 
 Your progress stays on the reader and does not go to Anki. A newer file of the same deck keeps your progress.
 The numbers under **Settings** (such as New Cards per Day) count for these decks.
