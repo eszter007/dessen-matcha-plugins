@@ -5,13 +5,18 @@ matcha's Flashcards as a Dessen plugin for
 [CrossPoint](https://github.com/crosspoint-reader/crosspoint-reader) and other CrossPoint forks with
 Dessen plugin support. It reviews cards on the e-reader with FSRS-5. The cards can come from these places:
 
-| Cards from | What you need |
-|---|---|
-| A word list: [words mined in matcha](#words-mined-in-matcha-the-spine-card), or [a list you make yourself](#make-your-own-word-list) | Nothing else. No server, no Wi-Fi |
-| Anki, with the SD card | [An Anki add-on](#sync-with-the-sd-card). No server, no Wi-Fi, no AnkiWeb |
-| Anki, over Wi-Fi | [matcha-anki-server](https://github.com/eszter007/matcha-anki-server) and [the sync](#set-up-the-sync) |
-| An `.apkg` file, without Anki | [The Anki Converter](#a-deck-file-without-anki), a web page |
-| Migaku | [matcha-anki-server](https://github.com/eszter007/matcha-anki-server) and [the sync](#set-up-the-sync) |
+**Without a server or Wi-Fi**
+
+- [**Words you saved in matcha-reader**](#words-mined-in-matcha-the-spine-card), or
+  [a word list you make yourself](#make-your-own-word-list). You need nothing else.
+- **Your Anki decks, with the SD card** (new in 0.1.2). You need Anki on a computer and [the Anki add-on](#sync-with-the-sd-card).
+- **An Anki deck file (`.apkg`), without Anki** (new in 0.1.2). You need [the Anki Converter](#a-deck-file-without-anki), a web page.
+
+**Over Wi-Fi, with a server**
+
+- **Your Anki decks.** You need [matcha-anki-server](https://github.com/eszter007/matcha-anki-server) and
+  [the sync](#set-up-the-sync).
+- **Your Migaku decks.** You need the same server.
 
 Use one of them, or any combination. You do not need a word list to review Anki or Migaku decks, and you do not
 need Anki or Migaku to review a word list.
