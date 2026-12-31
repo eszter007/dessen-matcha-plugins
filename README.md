@@ -1,9 +1,10 @@
 # dessen-matcha-plugins
 
-Four apps for e-readers that run [matcha-reader](https://github.com/eszter007/matcha-reader),
+Five apps for e-readers that run [matcha-reader](https://github.com/eszter007/matcha-reader),
 [CrossPoint](https://github.com/crosspoint-reader/crosspoint-reader) or another CrossPoint fork with
-Dessen plugin support. They bring matcha's Home, Insights, Flashcards and Ticket screens to the SD card as
-[Dessen](https://github.com/Free-Ink/dessen) apps, so the firmware itself needs no changes.
+Dessen plugin support. Four of them bring matcha's Home, Insights, Flashcards and Ticket screens to the SD card as
+[Dessen](https://github.com/Free-Ink/dessen) apps, so the firmware itself needs no changes. The fifth is
+[Reading Goal](#reading-goal).
 
 <table>
 <tr>
@@ -20,9 +21,11 @@ Dessen plugin support. They bring matcha's Home, Insights, Flashcards and Ticket
 | [Insights](plugins/insights/docs/GUIDE.md) | How much and how often you read: streak, totals, a calendar and a page for each book | Every board | [0.1.1](https://github.com/eszter007/dessen-matcha-plugins/releases/tag/insights-v0.1.1) |
 | [Flashcards](plugins/flashcards/docs/GUIDE.md) | Reviews Anki decks, Migaku decks or a word list | Boards with PSRAM | [0.1.2](https://github.com/eszter007/dessen-matcha-plugins/releases/tag/flashcards-v0.1.2) |
 | [Ticket](plugins/ticket/docs/GUIDE.md) | Shows a ticket when you finish a book, as a flight ticket or a torn ticket | Every board | [0.1.1](https://github.com/eszter007/dessen-matcha-plugins/releases/tag/ticket-v0.1.1) |
+| [Reading Goal](plugins/reading-goal/docs/GUIDE.md) | Finish a book by a date and collect Japanese station stamps | Not tested on a device yet | No release yet, see [`dist/reading-goal`](dist/reading-goal) |
 
-The X3 and X4 have no PSRAM, so only Insights and Ticket run there. The [user guide](docs/USER_GUIDE.md) explains all
-four apps, with more pictures.
+The X3 and X4 have no PSRAM, so of the first four apps only Insights and Ticket run there. The
+[user guide](docs/USER_GUIDE.md) explains those four, with more pictures. Reading Goal has its
+[own guide](plugins/reading-goal/docs/GUIDE.md).
 
 ## Install
 
@@ -90,6 +93,22 @@ More in the [guide](plugins/flashcards/docs/GUIDE.md#sync-with-the-sd-card). No 
 [Anki Converter](https://eszter007.github.io/matcha-reader-tools/anki.html) makes a deck from an `.apkg` file in your
 browser.
 
+## Reading Goal
+
+Choose a book and a date, and the app tells you about how many pages to read each day. Reach the day's goal and you get
+the stamp of that weekday. Finish the book and you choose a real Japanese station stamp. There are 250.
+
+<table>
+<tr>
+<td align="center"><img src="plugins/reading-goal/docs/img/today.png" width="180" alt="Today"><br>Today</td>
+<td align="center"><img src="plugins/reading-goal/docs/img/goal-reached.png" width="180" alt="A day stamp"><br>A day stamp</td>
+<td align="center"><img src="plugins/reading-goal/docs/img/book-finished.png" width="180" alt="A finished book"><br>A finished book</td>
+<td align="center"><img src="plugins/reading-goal/docs/img/regions.png" width="180" alt="The stamp book"><br>The stamp book</td>
+</tr>
+</table>
+
+It needs firmware that keeps a reading session log. matcha-reader has it in development builds since 31 December 2026.
+
 ## Build
 
 ```sh
@@ -101,3 +120,15 @@ make
 The apps are built into `dist/<plugin>/`. What you need for that, the tests, the font data and notes about Dessen are
 in [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md). The
 apps in [`dist/`](dist) are built from the current source, for Dessen 0.2.0 (`dessen` submodule at 015fbc0).
+
+## Copyright
+
+The code is under the [MIT license](LICENSE). The license does not cover the pictures in Reading Goal.
+
+The designs of the station stamps belong to the railways, towns and other rights holders. Characters on some stamps
+belong to their owners. The pictures come from [japan-ekistamp.com](https://japan-ekistamp.com). This project is not
+connected to any of them and none of them has endorsed it. Please do not reuse the pictures without permission from the
+rights holders.
+
+If you own one of the designs and want it removed, open an
+[issue](https://github.com/eszter007/dessen-matcha-plugins/issues) and it will be taken out.
