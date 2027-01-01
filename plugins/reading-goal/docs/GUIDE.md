@@ -4,7 +4,8 @@
 
 ## Install
 
-1. Copy the folder `dist/reading-goal` to `/plugins/` on the SD card.
+1. Download `matcha-reading-goal-0.1.zip` from the [release page](https://github.com/eszter007/dessen-matcha-plugins/releases/tag/reading-goal-v0.1) and unzip it. Copy the folder
+   `reading-goal` to `/plugins/` on the SD card.
 2. Turn plugins on. They are off by default.
    - matcha-reader: **Settings → Plugins → Use Plugins**
    - CrossPoint: **Settings → Connectivity → Plugins**
@@ -12,8 +13,7 @@
 4. Open **Home → Plugins → Reading Goal**. In matcha-reader's Cover Grid theme, the list is under
    **Settings → Plugins** instead.
 
-The firmware must be new enough to keep a reading session log. matcha-reader has it in development builds since
-31 December 2026.
+The firmware must keep a reading session log. matcha-reader and CrossPoint have it on their `develop` branch.
 
 ## Start a goal
 

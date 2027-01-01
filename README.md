@@ -14,7 +14,7 @@ Dessen plugin support. Four of them bring matcha's Home, Insights, Flashcards an
 | [Insights](plugins/insights/docs/GUIDE.md) | How much and how often you read: streak, totals, a calendar and a page for each book | Every board | [0.1.1](https://github.com/eszter007/dessen-matcha-plugins/releases/tag/insights-v0.1.1) |
 | [Flashcards](plugins/flashcards/docs/GUIDE.md) | Reviews Anki decks, Migaku decks or a word list | Boards with PSRAM | [0.1.2](https://github.com/eszter007/dessen-matcha-plugins/releases/tag/flashcards-v0.1.2) |
 | [Ticket](plugins/ticket/docs/GUIDE.md) | Shows a ticket when you finish a book, as a flight ticket or a torn ticket | Every board | [0.1.1](https://github.com/eszter007/dessen-matcha-plugins/releases/tag/ticket-v0.1.1) |
-| [Reading Goal](plugins/reading-goal/docs/GUIDE.md) | Finish a book by a date and collect Japanese station stamps | Not tested on a device yet | No release yet, see [`dist/reading-goal`](dist/reading-goal) |
+| [Reading Goal](plugins/reading-goal/docs/GUIDE.md) | Finish a book by a date and collect Japanese station stamps | Every board | [0.1](https://github.com/eszter007/dessen-matcha-plugins/releases/tag/reading-goal-v0.1) |
 
 The X3 and X4 have no PSRAM, so of the first four apps only Insights and Ticket run there. The
 [user guide](docs/USER_GUIDE.md) explains those four, with more pictures. Reading Goal has its
@@ -104,7 +104,7 @@ the stamp of that weekday. Finish the book and you choose a real Japanese statio
 </tr>
 </table>
 
-It needs firmware that keeps a reading session log. matcha-reader has it in development builds since 31 December 2026.
+It needs firmware that keeps a reading session log. matcha-reader and CrossPoint have it on their `develop` branch.
 
 ## Build
 

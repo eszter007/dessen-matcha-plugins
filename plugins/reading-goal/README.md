@@ -8,7 +8,7 @@ Finish a book by a date, and collect stamps on the way. For matcha-reader and Cr
 - Reach the day's goal and you get the stamp of that weekday.
 - Finish the book and you choose a real Japanese station stamp. There are 250.
 
-[User guide](docs/GUIDE.md)
+[Download 0.1](https://github.com/eszter007/dessen-matcha-plugins/releases/tag/reading-goal-v0.1) · [User guide](docs/GUIDE.md)
 
 ## Copyright
 
