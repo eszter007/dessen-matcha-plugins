@@ -26,12 +26,12 @@ The firmware must be new enough to keep a reading session log. matcha-reader has
 </tr>
 </table>
 
-1. Choose **New goal** and then a book. A book is in the list once the device knows it. If it is missing, open it once.
-2. Set the date with **−** and **+**. Switch off the weekdays on which you do not want to read.
+1. Choose **New goal** and then a book. A book is in the list once the device knows it. Finished books are left out. If it is missing, open it once.
+2. Set the date with **−** and **+**, or tap it to choose the day in a calendar. Switch off the weekdays on which you do not want to read.
 3. Choose **Start**.
 
-Read as usual, then open the app to see how far you are. The number of pages is an estimate. If the app cannot tell how long
-the book is, it shows percent.
+Read as usual. The app says how far to read today, for example **Read to 46%**. That is the percent of the book that the
+reader shows too. Another font size can move it slightly.
 
 You can have six goals at once. **Books** shows them all. Open one there to change its date and days, or to remove it.
 
@@ -47,7 +47,7 @@ You can have six goals at once. **Books** shows them all. Open one there to chan
 You get the stamp of the day when every book due that day has reached its goal. Each weekday has its own stamp. A week without a missed
 day gives the flower too.
 
-If you miss a day, the calendar shows a line there. The pages left are spread over the days that are left.
+If you miss a day, the calendar shows a line there. What is left is spread over the days that are left.
 
 ## Station stamps
 

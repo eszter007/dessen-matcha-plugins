@@ -1,14 +1,14 @@
 //! Drawing: pictures and letters come out of art.bin a strip at a time, in the design's 480 x 800
-//! coordinates, which sit in the middle of larger screens.
+//! coordinates. Wider screens get wider rows and frames, up to 600.
 use crate::art::*;
 use dessen::*;
 
 pub const BLACK: i32 = DSN_BLACK;
 pub const WHITE: i32 = DSN_WHITE;
 pub const BUF: usize = 4096;
-const ARENA: usize = 3500;
+const ARENA: usize = 3336; // with BUF as much as a full stamp book takes to save
 pub const MEM: usize = BUF + ARENA;
-const CACHED: usize = 72;
+const CACHED: usize = 64;
 const FACES: usize = 8;
 
 #[derive(Clone, Copy, PartialEq)]
@@ -46,6 +46,9 @@ impl Path {
 pub struct Draw {
     art: Path,
     pub ox: i32,
+    /// How wide the layout is, and how much that is more than 480.
+    pub lw: i32,
+    pub ex: i32,
     pub oy: i32,
     pub w: i32,
     pub h: i32,
@@ -63,6 +66,8 @@ impl Draw {
         Draw {
             art: Path::new(),
             ox: 0,
+            lw: 0,
+            ex: 0,
             oy: 0,
             w: 0,
             h: 0,
@@ -98,6 +103,12 @@ impl Draw {
 
     /// Picture `i` of a row of pictures, at screen position x, y.
     pub fn pic_at(&mut self, p: &Pic, i: usize, x: i32, y: i32, color: i32) {
+        self.wide_at(p, i, (x, y, p.w, p.w), &[], color);
+    }
+
+    /// The picture made `at.2` wide, of which `at.3` are shown: at each cut the piece before it comes twice.
+    fn wide_at(&mut self, p: &Pic, i: usize, at: (i32, i32, i32, i32), cuts: &[i32], color: i32) {
+        let (x, y, extra) = (at.0, at.1, at.2 - p.w);
         let stride = (p.w as usize + 7) / 8;
         let rows = BUF / stride;
         let start = p.at + (i * stride * p.h as usize) as u32;
@@ -107,16 +118,38 @@ impl Draw {
             let top = y + row as i32;
             if top < self.h && top + n as i32 > 0 {
                 let bytes = n * stride;
-                let at = start + (row * stride) as u32;
-                if dsn_fs_read_at(self.art.get(), at, &mut self.mem[..bytes]) != bytes as i32 {
-                    return;
+                let from = start + (row * stride) as u32;
+                if dsn_fs_read_at(self.art.get(), from, &mut self.mem[..bytes]) != bytes as i32 {
+                    break;
                 }
-                dsn_bitmap(x, top, p.w, n as i32, &self.mem[..bytes], p.w, n as i32, DSN_BITMAP_BW, DSN_BITMAP_CENTER, color, 0);
+                let mut left = 0;
+                for k in 0..=cuts.len() {
+                    let off = extra * k as i32 / cuts.len().max(1) as i32;
+                    if !cuts.is_empty() {
+                        let end = (cuts.get(k).map_or(at.2, |c| c + off)).min(at.3);
+                        if end <= left {
+                            break;
+                        }
+                        dsn_set_clip(x + left, top, end - left, n as i32);
+                        left = end;
+                    }
+                    dsn_bitmap(x + off, top, p.w, n as i32, &self.mem[..bytes], p.w, n as i32, DSN_BITMAP_BW, DSN_BITMAP_CENTER, color, 0);
+                }
             }
             row += n;
         }
+        if !cuts.is_empty() {
+            dsn_set_clip(0, 0, -1, -1);
+        }
     }
 
+    #[inline(never)]
+    pub fn wide(&mut self, p: &Pic, x: i32, y: i32, cuts: &[i32], color: i32) {
+        let w = p.w + self.ex;
+        self.wide_at(p, 0, (x + self.ox, y + self.oy, w, w), cuts, color);
+    }
+
+    #[inline(never)]
     pub fn pic(&mut self, p: &Pic, i: usize, x: i32, y: i32) {
         self.pic_at(p, i, x + self.ox, y + self.oy, BLACK);
     }
@@ -179,6 +212,7 @@ impl Draw {
         Some(w)
     }
 
+    #[inline(never)]
     fn run(&mut self, mut x: i32, y: i32, s: &str, face: u8, color: i32) -> i32 {
         for c in s.chars() {
             let Some(at) = self.glyph(face, c) else { continue };
@@ -235,15 +269,22 @@ impl Draw {
             w += a;
             end = i + c.len_utf8();
         }
-        let s = s[..end].trim_end_matches(' ');
+        let s = s.get(..end).unwrap_or("").trim_end_matches(' ');
         let from = start(max);
         let x = self.run(from, y, s, face, color);
         self.run(x, y, "…", face, color);
         describe(from, y - size, max, size + size / 4, s);
     }
 
+    #[inline(never)]
     pub fn text(&mut self, x: i32, y: i32, s: &str, face: u8, align: Align) {
-        self.text_in(x, y, s, face, align, 416, BLACK);
+        self.text_in(x, y, s, face, align, self.lw - 64, BLACK);
+    }
+
+    /// A line in the middle of the screen.
+    #[inline(never)]
+    pub fn mid(&mut self, y: i32, s: &str, face: u8) {
+        self.text(self.lw / 2, y, s, face, Center);
     }
 
     /// The first of these faces that fits. Titles in Latin letters are not brushed.
@@ -259,15 +300,17 @@ impl Draw {
     }
 
     pub fn button(&mut self, y: i32, label: &str) {
-        self.pic(&BUTTON, 0, 92, y);
-        self.text_in(240, y + 47, label, T24, Center, 250, WHITE);
-        describe(100 + self.ox, y + 8 + self.oy, 280, 60, label);
+        let x = self.lw / 2;
+        self.pic(&BUTTON, 0, x - 148, y);
+        self.text_in(x, y + 47, label, T24, Center, 250, WHITE);
+        describe(x - 140 + self.ox, y + 8 + self.oy, 280, 60, label);
     }
 
     /// The progress line, `bp` of 10000 of it thick.
     pub fn bar(&mut self, x: i32, y: i32, bp: i32) {
-        self.pic(&THIN, 0, x, y - 6);
-        self.pic_in(&THICK, 0, x, y - 10, (x, y - 10, (416 * bp / 10_000).clamp(10, 416), 20));
+        let w = THICK.w + self.ex;
+        self.wide(&THIN, x, y - 6, &[208], BLACK);
+        self.wide_at(&THICK, 0, (x + self.ox, y - 10 + self.oy, w, (w * bp / 10_000).clamp(10, w)), &[208], BLACK);
     }
 }
 
@@ -305,12 +348,14 @@ impl Line {
     pub const fn new() -> Line {
         Line { b: [0; 96], n: 0 }
     }
+    #[inline(never)]
     pub fn s(&mut self, s: &str) -> &mut Line {
         let s = crate::data::cut(s.as_bytes(), self.b.len() - self.n);
         self.b[self.n..self.n + s.len()].copy_from_slice(s);
         self.n += s.len();
         self
     }
+    #[inline(never)]
     pub fn n(&mut self, v: i32) -> &mut Line {
         let mut v = v.max(0) as u32;
         let mut d = [0u8; 10];

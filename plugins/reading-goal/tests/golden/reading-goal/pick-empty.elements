@@ -1,4 +1,4 @@
 text 22,25 1x1 | Back
 text 88,30 1x1 | Choose a book
-text 138,298 1x1 | No books here
-text 81,350 1x1 | Open a book once, then come back.
+text 119,298 1x1 | No books to read
+text 60,350 1x1 | Open a new book once, then come back.

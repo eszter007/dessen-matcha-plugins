@@ -3,5 +3,7 @@ target = "riscv32im-unknown-none-elf"
 
 [target.riscv32im-unknown-none-elf]
 rustflags = [
+    # The smallest app: the X4 has little memory in one piece, the never-inlined functions are for it too.
+    "-C", "llvm-args=-inline-threshold=60",
     "-C", "link-arg=-Tdessen.ld",
 ]

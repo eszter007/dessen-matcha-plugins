@@ -1,5 +1,6 @@
 {
   "title": "Reading Goal",
   "description": "Finish a book by a date and collect Japanese station stamps",
-  "version": "0.1.0"
+  "version": "0.1.0",
+  "fullscreen": true
 }

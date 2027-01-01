@@ -1,11 +1,15 @@
 new new waiting
 pick pick waiting
 pick-2 pick-2 waiting
-pick-finished pick-2 waiting
 pick-empty pick-empty waiting
 setup setup waiting
 setup-long setup-long waiting
 setup-date setup-date waiting
+due due waiting
+due-other due-other waiting
+due-done due-done waiting
+due-past due-past waiting
+due-by-keys due-by-keys waiting
 start start waiting
 start-by-keys start waiting
 card card waiting
@@ -35,7 +39,6 @@ away away waiting
 away-calendar away-calendar waiting
 late late waiting
 late-books late-books waiting
-no-length no-length waiting
 six six waiting
 six-line six-line waiting
 keys-line keys-line waiting

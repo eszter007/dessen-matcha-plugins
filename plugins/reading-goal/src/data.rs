@@ -5,6 +5,7 @@ use dessen::*;
 pub const GOALS: usize = 6;
 pub const RECS: usize = 250;
 pub const DAYS: usize = 1024;
+pub const PAGES: usize = 40;
 const WINDOW: usize = 16;
 const MAGIC: u32 = 0x3147_4452; // "RDG1"
 const LOG: &[u8] = b"/.crosspoint/reading_sessions.jsonl";
@@ -18,7 +19,7 @@ pub struct Goal {
     pub created: u32, // days since 1970, as all days here
     pub finish: u32,
     pub base: u16,  // progress at the start of the first day not settled yet, of 10000
-    pub pages: u16, // the book's, estimated; 0: not known
+    _pages: u16, // unused
     pub mask: u8,   // reading days, bit 0 = Monday
     path_len: u8,
     title_len: u8,
@@ -57,7 +58,7 @@ pub struct State {
 }
 
 pub const NO_GOAL: Goal =
-    Goal { since: 0, created: 0, finish: 0, base: 0, pages: 0, mask: 0, path_len: 0, title_len: 0, _pad: 0, path: [0; 256], title: [0; 80] };
+    Goal { since: 0, created: 0, finish: 0, base: 0, _pages: 0, mask: 0, path_len: 0, title_len: 0, _pad: 0, path: [0; 256], title: [0; 80] };
 const NO_REC: Rec = Rec { stamp: 0, title_len: 0, day: 0 };
 
 /// The longest start of `s` that fits, at a letter's end.
@@ -77,9 +78,11 @@ impl Goal {
     pub fn path(&self) -> &[u8] {
         &self.path[..self.path_len as usize]
     }
+    #[inline(never)]
     pub fn title(&self) -> &str {
         text(&self.title[..(self.title_len as usize).min(80)])
     }
+    #[inline(never)]
     pub fn set_book(&mut self, path: &[u8], title: &[u8]) {
         let (p, t) = (&path[..path.len().min(255)], cut(title, 80));
         self.path[..p.len()].copy_from_slice(p);
@@ -103,6 +106,7 @@ impl Goal {
         c.max(1)
     }
     /// Where the book should stand at the end of `day`.
+    #[inline(never)]
     pub fn target(&self, day: u32) -> u32 {
         let left = 10_000 - (self.base as u32).min(10_000);
         self.base as u32 + left.div_ceil(self.days_from(day))
@@ -135,6 +139,7 @@ pub struct Data {
     pub now: u32,
     pub cur: [u16; GOALS], // progress now
     prog: [[u16; WINDOW]; GOALS],
+    pub starts: [u8; PAGES], // where on the shelf each page of New goal starts
 }
 
 impl Data {
@@ -161,6 +166,7 @@ impl Data {
             now: 0,
             cur: [0; GOALS],
             prog: [[0; WINDOW]; GOALS],
+            starts: [0; PAGES],
         }
     }
 
@@ -221,9 +227,11 @@ impl Data {
         let i = day.checked_sub(self.st.day0)? as usize;
         (i < DAYS).then_some((i / 8, 1 << (i % 8)))
     }
+    #[inline(never)]
     pub fn earned(&self, day: u32) -> bool {
         self.bit(day).is_some_and(|(i, m)| self.st.earned[i] & m != 0)
     }
+    #[inline(never)]
     pub fn missed(&self, day: u32) -> bool {
         self.bit(day).is_some_and(|(i, m)| self.st.missed[i] & m != 0)
     }
@@ -312,6 +320,7 @@ impl Data {
     }
 
     /// Is any book due that day, and are all of them where they should be?
+    #[inline(never)]
     fn day_done(&self, day: u32, k: usize) -> (bool, bool) {
         let (mut due, mut all) = (false, true);
         for (goal, prog) in self.st.goals.iter().zip(&self.prog).take(self.st.goal_count as usize) {
@@ -322,6 +331,7 @@ impl Data {
         }
         (due, all)
     }
+    #[inline(never)]
     pub fn due_today(&self, g: usize) -> bool {
         self.st.goals[g].reads_on(self.today)
     }
@@ -329,6 +339,7 @@ impl Data {
         self.cur[g] as u32 >= self.st.goals[g].target(self.today).min(FINISHED)
     }
     /// Gives today's stamp once every book due today is where it should be.
+    #[inline(never)]
     pub fn mark_today(&mut self) -> bool {
         let n = self.st.goal_count as usize;
         let due = (0..n).any(|g| self.due_today(g));
@@ -501,75 +512,4 @@ fn same(raw: &[u8], text: &[u8]) -> bool {
         k += 1;
     }
     k == text.len()
-}
-
-/// About how many pages the book has, 0 when that cannot be told. An EPUB's text takes about 1500
-/// bytes a page, in Japanese and in Latin letters: the letters are longer, but a page holds fewer.
-pub fn pages_of(path: &[u8], buf: &mut [u8]) -> u16 {
-    let ext = |e: &[u8]| ends(path, e);
-    let pages = if ext(b".epub") || ext(b".cbz") {
-        zip_pages(path, buf, ext(b".cbz")).unwrap_or(0)
-    } else if ext(b".xtc") || ext(b".xtch") {
-        if dsn_fs_read_at(path, 0, &mut buf[..8]) == 8 { le16(&buf[6..]) } else { 0 }
-    } else if ext(b".txt") || ext(b".md") {
-        size_of_file(path, buf) / 1300
-    } else {
-        0
-    };
-    pages.min(65_535) as u16
-}
-fn ends(name: &[u8], ext: &[u8]) -> bool {
-    name.len() > ext.len() && name[name.len() - ext.len()..].eq_ignore_ascii_case(ext)
-}
-/// No call tells a file's size, so it is found by reading single bytes.
-fn size_of_file(path: &[u8], buf: &mut [u8]) -> u32 {
-    let mut has = |at: u32| dsn_fs_read_at(path, at, &mut buf[..1]) == 1;
-    if !has(0) {
-        return 0;
-    }
-    let mut step = 4096u32;
-    while step < 1 << 30 && has(step) {
-        step *= 2;
-    }
-    let (mut low, mut high) = (step / 2 * (step > 4096) as u32, step);
-    while high - low > 1 {
-        let mid = low + (high - low) / 2;
-        if has(mid) { low = mid } else { high = mid }
-    }
-    low + 1
-}
-fn zip_pages(path: &[u8], buf: &mut [u8], comic: bool) -> Option<u32> {
-    let size = size_of_file(path, buf);
-    let from = size.saturating_sub(4096);
-    let n = usize::try_from(dsn_fs_read_at(path, from, &mut buf[..4096])).ok()?;
-    let end = (0..n.checked_sub(21)?).rev().find(|&i| buf[i..].starts_with(b"PK\x05\x06"))?;
-    let (mut left, mut at) = (le16(&buf[end + 10..]), le32(&buf[end + 16..]));
-    let (mut bytes, mut pictures) = (0u32, 0u32);
-    while left > 0 {
-        let n = usize::try_from(dsn_fs_read_at(path, at, buf)).ok()?;
-        let mut i = 0;
-        while left > 0 && i + 46 <= n {
-            let e = &buf[i..n];
-            if !e.starts_with(b"PK\x01\x02") {
-                return None;
-            }
-            let name = le16(&e[28..]) as usize;
-            let all = 46 + name + le16(&e[30..]) as usize + le16(&e[32..]) as usize;
-            if 46 + name > e.len() {
-                break;
-            }
-            let name = &e[46..46 + name];
-            if [&b".xhtml"[..], b".html", b".htm"].iter().any(|x| ends(name, x)) {
-                bytes = bytes.saturating_add(le32(&e[24..]));
-            }
-            pictures += [&b".jpg"[..], b".jpeg", b".png", b".webp"].iter().any(|x| ends(name, x)) as u32;
-            i += all;
-            left -= 1;
-        }
-        if i == 0 {
-            return None;
-        }
-        at += i as u32;
-    }
-    Some(if comic { pictures } else { bytes.div_ceil(1500) })
 }

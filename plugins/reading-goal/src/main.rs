@@ -32,6 +32,7 @@ enum Screen {
     Books(u8),
     Pick(u8),
     Setup,
+    Due(i32), // the finish date's month, so many ahead
     Reached,
     Calendar(i32), // months back
     Choose,
@@ -49,6 +50,7 @@ enum Act {
     Edit(u8),
     Take(u8), // the shelf's book
     Date(i32),
+    Until(u32),
     Day(u8),
     Save,
     Remove,
@@ -92,6 +94,7 @@ struct App {
     pick: usize,
     three: [u8; 3],
     choosing: usize,
+    more: bool, // another page of the shelf
 }
 
 fn run() -> i32 {
@@ -107,7 +110,9 @@ fn run() -> i32 {
     if d.w < 460 || room < 720 {
         return message(d, "Reading Goal needs the reader upright. Turn it, then open the plugin again.", false);
     }
-    d.ox = (d.w - 480) / 2;
+    d.lw = d.w.clamp(480, 600);
+    d.ex = d.lw - 480;
+    d.ox = (d.w - d.lw) / 2;
     d.oy = if room < 800 { (room - 800) / 3 } else { (room - 800) / 2 };
     if !d.open() {
         return message(d, "art.bin is missing or from another version. Copy the whole reading-goal folder to the card again.", false);
@@ -134,6 +139,7 @@ fn run() -> i32 {
         pick: 0,
         three: [255; 3],
         choosing: 0,
+        more: false,
     };
     if a.data.update(a.d.buf()) {
         a.save();
@@ -189,6 +195,7 @@ fn long_date(day: u32) -> Line {
     l.n(d).s(" ").s(MONTHS[m as usize - 1]);
     l
 }
+#[inline(never)]
 fn count(n: i32, one: &str, many: &str) -> Line {
     let mut l = Line::new();
     l.n(n).s(if n == 1 { one } else { many });
@@ -197,13 +204,15 @@ fn count(n: i32, one: &str, many: &str) -> Line {
 fn up(a: u32, b: u32) -> u32 {
     a.div_ceil(b.max(1))
 }
-/// So much of a book, in pages or, when its length is not known, in percent.
-fn amount(g: &Goal, bp: u32) -> Line {
-    if g.pages > 0 {
-        count(up(g.pages as u32 * bp, 10_000) as i32, " page", " pages")
+/// The percent to read up to, as the reader shows it. `to` is of 10000.
+fn read_to(to: u32) -> Line {
+    let mut l = Line::new();
+    if to >= FINISHED {
+        l.s("Read to the end");
     } else {
-        count(up(bp, 100) as i32, "%", "%")
+        l.s("Read to ").n(up(to, 100) as i32).s("%");
     }
+    l
 }
 
 fn left(g: &Goal, today: u32) -> Line {
@@ -219,6 +228,7 @@ fn left(g: &Goal, today: u32) -> Line {
 impl App {
     // --- what happens
 
+    #[inline(never)]
     fn save(&mut self) {
         self.save_with(None);
     }
@@ -249,9 +259,25 @@ impl App {
     fn hit(&self, x: i32, y: i32) -> Option<Act> {
         let (x, y) = (x - self.d.ox, y - self.d.oy);
         let inside = |t: &&Target| x >= t.x && x < t.x + t.w && y >= t.y && y < t.y + t.h;
-        self.targets[..self.count].iter().find(inside).map(|t| t.act)
+        self.targets[..self.count].iter().find(inside).map(|t| t.act).or_else(|| self.day_at(x, y))
+    }
+    /// The day under a finger in the calendar for the finish date.
+    fn day_at(&self, x: i32, y: i32) -> Option<Act> {
+        let Due(ahead) = self.screen else { return None };
+        let (first, next, lead, rows) = self.month_of(ahead);
+        let pitch = due_pitch(rows);
+        let (col, row) = ((x - 29).max(-1) * 6 / (self.d.lw - 118), (y - 184 + (pitch - 56) / 2).div_euclid(pitch));
+        let day = first as i32 + row * 7 + col - lead;
+        (x >= 29 && col < 7 && row >= 0 && day >= first.max(self.data.today) as i32 && day < next as i32).then_some(Act::Until(day as u32))
     }
     fn step(&mut self, by: i32) {
+        if let Due(_) = self.screen {
+            self.keys = true;
+            self.until((self.edit.finish as i32 + by) as u32);
+            self.screen = Due(self.due_month());
+            self.draw_keeping();
+            return;
+        }
         if self.count == 0 {
             return;
         }
@@ -271,19 +297,35 @@ impl App {
         self.mark(self.focus, BLACK);
         dsn_refresh();
     }
+    #[inline(never)]
+    fn until(&mut self, day: u32) {
+        self.edit.finish = day.clamp(self.data.today, self.data.today + LATEST);
+    }
+    /// How many months ahead the finish date is.
+    fn due_month(&self) -> i32 {
+        months(self.edit.finish) - months(self.data.today)
+    }
+    /// The first day of a month, the one after its last, the empty places before it, and its weeks.
+    fn month_of(&self, ahead: i32) -> (u32, u32, i32, i32) {
+        let m = months(self.data.today) + ahead;
+        let (first, next) = (day_of(m / 12, m % 12 + 1, 1), day_of((m + 1) / 12, (m + 1) % 12 + 1, 1));
+        let lead = weekday(first) as i32;
+        (first, next, lead, (lead + (next - first) as i32 + 6) / 7)
+    }
     fn mark(&mut self, i: usize, color: i32) {
         match self.targets[i].mark {
             Mark::Dot(x, y) => self.d.pic_at(&BULLET, 0, x - 8 + self.d.ox, y - 8 + self.d.oy, color),
             Mark::Under(x, y) => self.d.pic_at(&UNDER, 0, x - 40 + self.d.ox, y - 7 + self.d.oy, color),
-            Mark::Row(y) => self.d.pic_at(&ROW, 0, 8 + self.d.ox, y + self.d.oy, color),
+            Mark::Row(y) => self.d.wide(&ROW, 8, y, &[232], color),
             _ => {}
         }
     }
     fn page(&mut self, by: i32) -> Option<Act> {
         let to = match self.screen {
             Books(p) => Books(turn(p, by, self.pages_of_books())?),
-            Pick(p) => Pick(if by > 0 && self.count < ROWS + 1 { return None } else { turn(p, by, 250)? }),
+            Pick(p) => Pick(if by > 0 && !self.more { return None } else { turn(p, by, PAGES as u8)? }),
             Album(r, p) => Album(r, turn(p, by, album_pages(r))?),
+            Due(m) => Due((m + by >= 0 && m + by <= LATEST_MONTH).then_some(m + by)?),
             Calendar(m) => Calendar((m - by >= 0 && m - by <= self.months()).then_some(m - by)?),
             _ => return None,
         };
@@ -294,11 +336,11 @@ impl App {
     }
     /// How many months back the first stamp can be.
     fn months(&self) -> i32 {
-        let ((y, m, _), (a, b, _)) = (date_of(self.data.today), date_of(self.data.first_day()));
-        (y * 12 + m) - (a * 12 + b)
+        months(self.data.today) - months(self.data.first_day())
     }
 
     /// True: leave the app.
+    #[inline(never)]
     fn act(&mut self, act: Act) -> bool {
         let before = self.screen;
         let sure = core::mem::take(&mut self.sure);
@@ -318,6 +360,7 @@ impl App {
                     Books(_) | Calendar(_) | Choose | Cover | Reached => Card,
                     Pick(_) if self.data.st.goal_count == 0 => Card,
                     Pick(_) => Books(0),
+                    Due(_) => Setup,
                     Setup if self.editing.is_none() => Pick(0),
                     Setup => Books(0),
                     Route => Cover,
@@ -349,9 +392,9 @@ impl App {
             Act::Date(by) => {
                 self.steps = if self.steps * by > 0 { self.steps + by } else { by };
                 let by = if self.steps.abs() > 5 { by * 7 } else { by };
-                let (now, to) = (self.data.today, self.edit.finish as i32 + by);
-                self.edit.finish = (to.max(0) as u32).clamp(now, now + 730);
+                self.until((self.edit.finish as i32 + by) as u32);
             }
+            Act::Until(day) => self.until(day),
             Act::Day(k) => {
                 let m = self.edit.mask ^ 1 << k;
                 if m != 0 {
@@ -414,9 +457,7 @@ impl App {
         }
         g.base = at as u16;
         g.mask = 127;
-        g.pages = pages_of(g.path(), self.d.buf());
-        let left = up(g.pages as u32 * (10_000 - at), 10_000);
-        g.finish = self.data.today + if left > 0 { up(left, 12).clamp(7, 90) } else { 30 } - 1;
+        g.finish = self.data.today + up((10_000 - at) * 30, 10_000).max(7) - 1; // a month for a whole book
         self.edit = g;
         self.editing = None;
         self.screen = Setup;
@@ -435,27 +476,32 @@ impl App {
 
     // --- the screens
 
+    #[inline(never)]
     fn target(&mut self, r: (i32, i32, i32, i32), act: Act, mark: Mark) {
         if self.count < self.targets.len() {
             self.targets[self.count] = Target { x: r.0, y: r.1, w: r.2, h: r.3, act, mark };
             self.count += 1;
         }
     }
+    #[inline(never)]
     fn icon(&mut self, p: &Pic, x: i32, y: i32, act: Act, label: &str) {
         self.d.pic(p, 0, x, y);
         describe(x - 10 + self.d.ox, y - 10 + self.d.oy, 52, 52, label);
         self.target((x - 14, y - 14, 60, 60), act, Mark::Under(x + 16, y + 42));
     }
+    #[inline(never)]
     fn button(&mut self, y: i32, label: &str, act: Act) {
         self.d.button(y, label);
-        self.target((92, y, 296, 76), act, Mark::Dot(76, y + 38));
+        let x = self.d.lw / 2;
+        self.target((x - 148, y, 296, 76), act, Mark::Dot(x - 164, y + 38));
     }
+    #[inline(never)]
     fn header(&mut self, title: &str, right: &str) {
         self.d.pic(&BACK, 0, 32, 35);
         describe(22 + self.d.ox, 25 + self.d.oy, 52, 52, "Back");
         dsn_back_button(12 + self.d.ox, 15 + self.d.oy, 72, 72);
-        self.d.text_in(88, 62, title, T32, Left, 250, BLACK);
-        self.d.text(448, 61, right, T20, Right);
+        self.d.text_in(88, 62, title, T32, Left, 250 + self.d.ex, BLACK);
+        self.d.text(self.d.lw - 32, 61, right, T20, Right);
     }
 
     fn draw(&mut self) {
@@ -471,6 +517,7 @@ impl App {
             Books(p) => self.books(p),
             Pick(p) => self.shelf(p),
             Setup => self.goal(),
+            Due(m) => self.due(m),
             Reached => self.reached(),
             Calendar(m) => self.calendar(m),
             Choose => self.choice(),
@@ -513,18 +560,14 @@ impl App {
         let goals = self.data.st.goal_count as usize;
         let (due, open, part) = self.today();
         let done = self.data.finished();
-        let mut pages = 0;
-        let mut known = true;
+        let mut to = 0;
         let mut shown = done.unwrap_or(0);
         let mut found = done.is_some();
         for g in 0..goals {
             if self.data.due_today(g) && !self.data.met_today(g) {
-                let goal = &self.data.st.goals[g];
-                let left = goal.target(today).saturating_sub(self.data.cur[g] as u32);
-                pages += up(goal.pages as u32 * left, 10_000);
-                known &= goal.pages > 0;
                 if !core::mem::replace(&mut found, true) {
                     shown = g;
+                    to = self.data.st.goals[g].target(today);
                 }
             }
         }
@@ -543,30 +586,28 @@ impl App {
             big.s("A day off");
             small.s("Next is the ").s(DAYNAMES[(k + next as usize) % 7]).s(" stamp");
         } else {
-            if known {
-                big.s("About ").s(count(pages as i32, " page", " pages").get());
-            } else if open == 1 {
-                let goal = &self.data.st.goals[shown];
-                let left = goal.target(today).saturating_sub(self.data.cur[shown] as u32);
-                big.s("About ").s(amount(goal, left).get());
+            if open == 1 {
+                big = read_to(to);
             } else {
                 big.n(open as i32).s(" books to read");
             }
-            small.s("to the ").s(DAYNAMES[k]).s(" stamp");
+            small.s("for the ").s(DAYNAMES[k]).s(" stamp");
         }
-        self.d.text(240, 74, big.get(), T44, Center);
-        self.d.text(240, 108, small.get(), T20, Center);
+        let (mid, right) = (self.d.lw / 2, self.d.lw - 32);
+        self.d.mid(74, big.get(), T44);
+        self.d.mid(108, small.get(), T20);
 
-        self.d.pic(&CARD, 0, 26, 130);
+        self.d.wide(&CARD, 26, 130, &[75, 214, 353], BLACK);
+        let week = 32 + (right - 32) * 2 / 3; // the middle of the last two fields
         let monday = today - k as u32;
         let (mut got, mut all) = (0, 0);
         for n in 0..8usize {
-            let (x, y) = (45 + n as i32 % 3 * 416 / 3, 154 + n as i32 / 3 * 148);
+            let (x, y) = (32 + (n as i32 % 3 * 2 + 1) * (right - 32) / 6 - 56, 154 + n as i32 / 3 * 148);
             let day = monday + n as u32;
             if n == 7 {
                 all = if all > 0 { all.max(3) } else { 7 }; // a week of one or two days is no full week
                 let p = if got == all { &DAY_M } else { &PALE_M };
-                self.d.pic(p, 7, 192, 450);
+                self.d.pic(p, 7, week - 117, 450);
                 continue;
             }
             let earned = self.data.earned(day);
@@ -583,8 +624,8 @@ impl App {
                 self.d.pic(&PALE_M, n, x, y);
             }
         }
-        self.d.text(368, 502, "Full week", T20, Center);
-        self.d.text(368, 530, Line::new().n(got).s(" of ").n(all).get(), T20, Center);
+        self.d.text(week + 59, 502, "Full week", T20, Center);
+        self.d.text(week + 59, 530, Line::new().n(got).s(" of ").n(all).get(), T20, Center);
 
         if let Some(g) = done {
             self.button(594, "Choose a stamp", Act::Edit(g as u8));
@@ -592,25 +633,28 @@ impl App {
             self.button(594, "New goal", Act::Go(Pick(0)));
         } else {
             let goal = &self.data.st.goals[shown];
-            self.d.text_in(32, 630, goal.title(), T24, Left, 280, BLACK);
-            self.d.text(448, 629, left(goal, today).get(), T20, Right);
+            self.d.text_in(32, 630, goal.title(), T24, Left, 280 + self.d.ex, BLACK);
+            self.d.text(right, 629, left(goal, today).get(), T20, Right);
             self.d.bar(32, 656, self.data.cur[shown] as i32);
             // No mark: when no picture below has a line, the book is selected.
-            self.target((0, 596, 480, 84), Act::Edit(shown as u8), Mark::None);
+            self.target((0, 596, self.d.lw, 84), Act::Edit(shown as u8), Mark::None);
         }
-        for (p, x, s, label) in [(&CAL, 101, Calendar(0), "Calendar"), (&STP, 240, Cover, "Stamp book"), (&BOOK, 379, Books(0), "Books")] {
+        let side = self.d.lw * 139 / 480;
+        for (p, x, s, label) in [(&CAL, mid - side, Calendar(0), "Calendar"), (&STP, mid, Cover, "Stamp book"), (&BOOK, mid + side, Books(0), "Books")] {
             self.d.pic(p, 0, x - 16, 700);
             self.d.text(x, 748, label, T16, Center);
-            self.target((x - 69, 684, 138, 80), Act::Go(s), Mark::Under(x, 692));
+            self.target((x - side / 2, 684, side, 80), Act::Go(s), Mark::Under(x, 692));
         }
     }
 
-    fn pager(&mut self, page: u8, more: bool, to: fn(u8) -> Screen) {
-        if page > 0 {
-            self.icon(&LEFT, 372, 35, Act::Go(to(page - 1)), "Earlier");
+    /// The arrows in the header, for the pages there are.
+    fn arrows(&mut self, before: Option<Screen>, after: Option<Screen>, names: (&str, &str)) {
+        let x = self.d.lw - 120; // far enough apart for a finger
+        if let Some(s) = before {
+            self.icon(&LEFT, x, 35, Act::Go(s), names.0);
         }
-        if more {
-            self.icon(&RIGHT, 420, 35, Act::Go(to(page + 1)), "More");
+        if let Some(s) = after {
+            self.icon(&RIGHT, x + 60, 35, Act::Go(s), names.1);
         }
     }
 
@@ -629,86 +673,98 @@ impl App {
             } else if self.data.met_today(g) {
                 what.s("Done for today");
             } else {
-                what = amount(goal, goal.target(self.data.today).saturating_sub(cur));
+                what = read_to(goal.target(self.data.today));
                 what.s(" today");
             }
             self.d.text(32, y + 30, goal.title(), T24, Left);
             self.d.text(32, y + 64, what.get(), T20, Left);
             if cur < FINISHED {
-                self.d.text(448, y + 64, left(goal, self.data.today).get(), T20, Right);
+                self.d.text(self.d.lw - 32, y + 64, left(goal, self.data.today).get(), T20, Right);
             }
             self.d.bar(32, y + 90, cur as i32);
-            self.target((0, y, 480, 120), Act::Edit(g as u8), Mark::Row(y - 13));
+            self.target((0, y, self.d.lw, 120), Act::Edit(g as u8), Mark::Row(y - 13));
         }
         if n == 0 {
-            self.d.text(240, 330, "No goal yet", T32, Center);
-            self.d.text(240, 370, "Choose a book and a date.", T20, Center);
+            self.d.mid(330, "No goal yet", T32);
+            self.d.mid(370, "Choose a book and a date.", T20);
         }
         if n < GOALS {
             self.button(680, "New goal", Act::Go(Pick(0)));
         }
-        self.pager(page, (page as usize + 1) * ROWS < n, Books);
+        self.arrows(page.checked_sub(1).map(Books), ((page as usize + 1) * ROWS < n).then_some(Books(page + 1)), ("Earlier", "More"));
     }
 
     fn shelf(&mut self, page: u8) {
         self.header("Choose a book", "");
         let mut n = 0;
-        for row in 0..ROWS as i32 {
-            let i = page as u32 * ROWS as u32 + row as u32;
+        self.more = false;
+        // Finished books are left out, so each page says where on the shelf the next one starts.
+        for i in self.data.starts[page as usize] as u32..=255 {
             let got = dsn_recent_shelf(i, 1, self.d.buf()).max(0) as usize;
             if got == 0 {
                 break;
             }
-            n += 1;
-            let y = 112 + row * 138;
             let b = &mut self.edit; // free while no goal is set up
             let Some((path, title)) = shelf_row(&self.d.mem[..got], 0) else { continue };
             b.set_book(path, title);
             let at = dsn_book_progress(b.path());
+            if at >= 100 {
+                continue;
+            }
+            if n == ROWS as i32 {
+                if let Some(s) = self.data.starts.get_mut(page as usize + 1) {
+                    *s = i as u8;
+                    self.more = true;
+                }
+                break;
+            }
+            let y = 112 + n * 138;
+            n += 1;
             let has = self.data.st.goals[..self.data.st.goal_count as usize].iter().any(|g| g.path() == b.path());
             let mut what = Line::new();
             match at {
                 _ if has => what.s("Has a goal"),
-                100.. => what.s("Finished"),
                 1.. => what.n(at).s("% read"),
                 _ => what.s("Not started"),
             };
             self.d.text(32, y + 30, self.edit.title(), T24, Left);
             self.d.text(32, y + 64, what.get(), T20, Left);
-            self.d.bar(32, y + 90, at.clamp(0, 100) * 100);
-            if has || at < 100 {
-                self.target((0, y, 480, 120), Act::Take(i as u8), Mark::Row(y - 13));
-            }
+            self.d.bar(32, y + 90, at.max(0) * 100);
+            self.target((0, y, self.d.lw, 120), Act::Take(i as u8), Mark::Row(y - 13));
         }
         if n == 0 {
-            self.d.text(240, 330, "No books here", T32, Center);
-            self.d.text(240, 370, "Open a book once, then come back.", T20, Center);
+            self.d.mid(330, "No books to read", T32);
+            self.d.mid(370, "Open a new book once, then come back.", T20);
         }
-        let more = n == ROWS as i32 && page < 60 && dsn_recent_shelf((page as u32 + 1) * ROWS as u32, 1, self.d.buf()) > 0;
-        self.pager(page, more, Pick);
+        self.arrows(page.checked_sub(1).map(Pick), self.more.then_some(Pick(page + 1)), ("Earlier", "More"));
     }
 
     fn goal(&mut self) {
         let old = self.editing.is_some();
         self.header(if old { "Your goal" } else { "New goal" }, "");
-        let g = &self.edit;
-        self.d.pic(&TICKET, 0, 26, 106);
-        self.d.fit(240, 216, g.title(), 330, if !japanese(g.title()) { &[T44, T32, T24, T20] } else { &[B60, B40, B28] });
-        let days = g.days_from(self.data.today);
-        let at = self.editing.map_or(g.base, |i| self.data.cur[i]) as u32;
-        let per = amount(g, up(10_000 - at.min(10_000), days));
-        self.d.text(240, 264, Line::new().s("About ").s(per.get()).s(" a day").get(), T20, Center);
-        self.d.text(240, 394, "Finish by", T20, Center);
-        self.d.text_in(240, 430, long_date(self.edit.finish).get(), T32, Center, 280, BLACK);
+        let mid = self.d.lw / 2;
+        let title = self.edit.title();
+        self.d.wide(&TICKET, 26, 106, &[214], BLACK);
+        self.d.fit(mid, 216, title, 330 + self.d.ex, if !japanese(title) { &[T44, T32, T24, T20] } else { &[B60, B40, B28] });
+        self.d.mid(264, self.per_day().get(), T20);
+        self.d.mid(394, "Finish by", T20);
+        // The calendar's sign stands before the date, both in the middle.
+        let date = long_date(self.edit.finish);
+        let face = if self.d.width(date.get(), T32).unwrap_or(0) > 230 { T24 } else { T32 };
+        let from = mid - (self.d.width(date.get(), face).unwrap_or(0) + 44) / 2;
+        self.d.pic(&CAL, 0, from, 402);
+        self.d.text_in(from + 44, 430, date.get(), face, Left, 280, BLACK);
         self.button(680, if old { "Save" } else { "Start" }, Act::Save);
-        for (p, x, by, label) in [(&MINUS, 29, -1, "Earlier"), (&PLUS, 387, 1, "Later")] {
+        for (p, x, by, label) in [(&MINUS, 29, -1, "Earlier"), (&PLUS, 387 + self.d.ex, 1, "Later")] {
             self.d.pic(p, 0, x, 373);
             describe(x + self.d.ox, 373 + self.d.oy, 64, 64, label);
             self.target((x - 20, 353, 104, 104), Act::Date(by), Mark::Under(x + 32, 450));
         }
-        self.d.text(240, 520, "Reading days", T20, Center);
+        describe(118 + self.d.ox, 364 + self.d.oy, 244 + self.d.ex, 84, "Choose the date");
+        self.target((113, 353, 254 + self.d.ex, 104), Act::Go(Due(self.due_month())), Mark::Under(mid, 450));
+        self.d.mid(520, "Reading days", T20);
         for (k, s) in KANJI.iter().enumerate() {
-            let x = 57 + k as i32 * 61;
+            let x = 57 + k as i32 * (self.d.lw - 114) / 6;
             let on = self.edit.mask >> k & 1 != 0;
             self.d.pic(if on { &DAY_ON } else { &DAY_OFF }, 0, x - 28, 546);
             self.d.text_in(x, 584, s, B28, Center, 60, if on { WHITE } else { BLACK });
@@ -716,40 +772,78 @@ impl App {
         }
         if old {
             let s = if self.sure { "Press again to remove" } else { "Remove goal" };
-            self.d.text(240, 654, s, T20, Center);
-            self.target((90, 628, 300, 44), Act::Remove, Mark::Dot(76, 647));
+            self.d.mid(654, s, T20);
+            self.target((mid - 150, 628, 300, 44), Act::Remove, Mark::Dot(mid - 164, 647));
         }
+    }
+
+    fn per_day(&self) -> Line {
+        let g = &self.edit;
+        let at = self.editing.map_or(g.base, |i| self.data.cur[i]) as u32;
+        let mut l = Line::new();
+        // In tenths of a percent, from 10% on in whole ones.
+        let rate = up(10_000 - at.min(10_000), g.days_from(self.data.today) * 10) as i32;
+        l.s("About ").n(if rate < 100 { rate / 10 } else { (rate + 9) / 10 });
+        if rate < 100 && rate % 10 > 0 {
+            l.s(".").n(rate % 10);
+        }
+        l.s("% a day");
+        l
+    }
+
+    /// The names of the weekdays over a month, and where column `k` is.
+    #[inline(never)]
+    fn weekdays(&mut self) -> impl Fn(i32) -> i32 {
+        let w = self.d.lw - 118;
+        let col = move |k: i32| 59 + k * w / 6;
+        for (k, s) in KANJI.iter().enumerate() {
+            self.d.text(col(k as i32), 147, s, B28, Center);
+        }
+        self.d.wide(&RULE, 32, 159, &[208], BLACK);
+        col
+    }
+
+    /// The calendar to choose the finish date in.
+    fn due(&mut self, ahead: i32) {
+        let (first, next, lead, rows) = self.month_of(ahead);
+        let (today, finish) = (self.data.today, self.edit.finish);
+        self.header(month_name(first).get(), "");
+        self.d.text(88, 92, self.per_day().get(), T20, Left);
+        let col = self.weekdays();
+        for day in first..next {
+            let d = (day - first) as i32 + 1;
+            let n = lead + d - 1;
+            let (x, y) = (col(n % 7), 184 + n / 7 * due_pitch(rows));
+            if day == finish || day == today {
+                self.d.pic(if day == finish { &DAY_ON } else { &DAY_OFF }, 0, x - 28, y);
+            }
+            let (face, dy) = if day < today { (T16, 34) } else { (T20, 35) };
+            self.d.text_in(x, y + dy, Line::new().n(d).get(), face, Center, 60, if day == finish { WHITE } else { BLACK });
+        }
+        self.button(680, "Done", Act::Go(Setup));
+        self.arrows((ahead > 0).then_some(Due(ahead - 1)), (ahead < LATEST_MONTH).then_some(Due(ahead + 1)), MONTHLY);
     }
 
     fn reached(&mut self) {
         let today = self.data.today;
         let k = weekday(today) as usize;
-        self.d.pic(&DAY_L, k, 78, 76);
-        self.d.text(240, 480, "Goal reached!", T44, Center);
-        self.d.text(240, 516, Line::new().s(DAYNAMES[k]).s(", ").s(long_date(today).get()).get(), T20, Center);
+        let mid = self.d.lw / 2;
+        self.d.pic(&DAY_L, k, mid - 162, 76);
+        self.d.mid(480, "Goal reached!", T44);
+        self.d.mid(516, Line::new().s(DAYNAMES[k]).s(", ").s(long_date(today).get()).get(), T20);
         for n in 0..7 {
             let p = if self.data.earned(today - k as u32 + n) { &DAY_S } else { &PALE_S };
-            self.d.pic(p, n as usize, 32 + n as i32 * 364 / 6, 572);
+            self.d.pic(p, n as usize, 32 + n as i32 * (self.d.lw - 116) / 6, 572);
         }
         self.button(680, "Done", Act::Home);
     }
 
     fn calendar(&mut self, back: i32) {
-        let (y, m, _) = date_of(self.data.today);
-        let months = y * 12 + m - 1 - back;
-        let (y, m) = (months / 12, months % 12 + 1);
-        let first = day_of(y, m, 1);
-        let next = if m == 12 { day_of(y + 1, 1, 1) } else { day_of(y, m + 1, 1) };
+        let (first, next, lead, rows) = self.month_of(-back);
         let stamps = (first..next).filter(|&d| self.data.earned(d)).count() as i32;
-        self.header(Line::new().s(MONTHS[m as usize - 1]).s(" ").n(y).get(), "");
+        self.header(month_name(first).get(), "");
         self.d.text(88, 92, count(stamps, " stamp", " stamps").get(), T20, Left);
-        let col = |k: i32| 59 + k * 603 / 10;
-        for (k, s) in KANJI.iter().enumerate() {
-            self.d.text(col(k as i32), 147, s, B28, Center);
-        }
-        self.d.pic(&RULE, 0, 32, 159);
-        let lead = weekday(first) as i32;
-        let rows = (lead + (next - first) as i32 + 6) / 7;
+        let col = self.weekdays();
         let pitch = if rows > 5 { 88 } else { 100 };
         for day in first..next {
             let d = (day - first) as i32 + 1;
@@ -772,12 +866,7 @@ impl App {
             self.cloth(top - 300);
             dsn_set_clip(0, 0, -1, -1);
         }
-        if back < self.months() {
-            self.icon(&LEFT, 372, 35, Act::Go(Calendar(back + 1)), "Month before");
-        }
-        if back > 0 {
-            self.icon(&RIGHT, 420, 35, Act::Go(Calendar(back - 1)), "Month after");
-        }
+        self.arrows((back < self.months()).then_some(Calendar(back + 1)), (back > 0).then_some(Calendar(back - 1)), MONTHLY);
     }
 
     fn cloth(&mut self, y: i32) {
@@ -803,21 +892,22 @@ impl App {
     }
 
     fn choice(&mut self) {
-        self.d.text(240, 74, "Book finished!", T44, Center);
+        let mid = self.d.lw / 2;
+        self.d.mid(74, "Book finished!", T44);
         let title = self.data.st.goals[self.choosing].title();
-        self.d.text(240, 108, Line::new().s("Choose a stamp for ").s(title).get(), T20, Center);
+        self.d.mid(108, Line::new().s("Choose a stamp for ").s(title).get(), T20);
         let s = self.three[self.pick];
-        self.d.pic(&STAMP_280, s as usize, 100, 142);
+        self.d.pic(&STAMP_280, s as usize, mid - 140, 142);
         let mut b = [0u8; 64];
         let (r, en, ja) = self.station(s, &mut b);
-        self.d.text(240, 470, en, T32, Center);
-        self.d.text(240, 499, Line::new().s(ja).s(", ").s(REGIONS[r].0).get(), T20, Center);
+        self.d.mid(470, en, T32);
+        self.d.mid(499, Line::new().s(ja).s(", ").s(REGIONS[r].0).get(), T20);
         self.button(680, "Stamp it", Act::Stamp);
         for k in 0..3 {
             if self.three[k] == 255 {
                 continue;
             }
-            let x = 54 + k as i32 * 136;
+            let x = mid - 50 + (k as i32 - 1) * (136 + self.d.ex / 4);
             self.d.pic(&STAMP_100, self.three[k] as usize, x, 530);
             if k == self.pick {
                 self.d.pic(&UNDER, 0, x + 10, 637);
@@ -829,19 +919,21 @@ impl App {
     fn one(&mut self, rec: u8) {
         let r = self.data.st.recs[rec as usize];
         self.header("", "");
-        self.d.pic(&STAMP_368, r.stamp as usize, 56, 130);
-        self.d.pic(&TICKET2, 0, 26, 554);
+        let ex = self.d.ex;
+        self.d.pic(&STAMP_368, r.stamp as usize, 56 + ex / 2, 130);
+        self.d.wide(&TICKET2, 26, 554, &[140, 260, 380], BLACK);
+        let (main, stub) = (172 + ex / 3, 376 + ex * 5 / 6); // the middles of the ticket's two parts
         let mut b = [0u8; 64];
         let (region, en, ja) = self.station(r.stamp, &mut b);
-        self.d.fit(172, 630, ja, 236, &[B60, B40, B28]);
-        self.d.fit(172, 664, Line::new().s(en).s(", ").s(REGIONS[region].0).get(), 256, &[T20, T16]);
-        self.d.text(172, 692, Line::new().n(rec as i32 + 1).s(" of ").n(STAMPS as i32).get(), T16, Center);
+        self.d.fit(main, 630, ja, 236 + ex / 2, &[B60, B40, B28]);
+        self.d.fit(main, 664, Line::new().s(en).s(", ").s(REGIONS[region].0).get(), 256, &[T20, T16]);
+        self.d.text(main, 692, Line::new().n(rec as i32 + 1).s(" of ").n(STAMPS as i32).get(), T16, Center);
         let mut title = [0u8; TITLE];
         self.data.title(rec as usize, &mut title);
         let title = text(&title[..(r.title_len as usize).min(TITLE)]);
-        self.d.fit(376, 630, title, 112, if japanese(title) { &[B28, T20] } else { &[T24, T20, T16] });
-        self.d.text_in(376, 664, long_date(r.day as u32).get(), T16, Center, 116, BLACK);
-        self.d.text(376, 692, Line::new().n(date_of(r.day as u32).0).get(), T16, Center);
+        self.d.fit(stub, 630, title, 112 + ex / 3, if japanese(title) { &[B28, T20] } else { &[T24, T20, T16] });
+        self.d.text_in(stub, 664, long_date(r.day as u32).get(), T16, Center, 116, BLACK);
+        self.d.text(stub, 692, Line::new().n(date_of(r.day as u32).0).get(), T16, Center);
     }
 
     fn cover(&mut self) {
@@ -890,16 +982,16 @@ impl App {
                 None => self.d.pic(&RING_S, 0, 90, y - 28),
             }
             if n == self.region {
-                self.d.pic(&PILL, 0, 68, y - 38);
+                self.d.wide(&PILL, 68, y - 38, &[192], BLACK);
             }
             self.d.text(164, y + 1, en, T24, Left);
             self.d.text(164, y + 23, ja, T16, Left);
             let mut of = Line::new();
             of.s(" of ").n(all as i32);
             let w = self.d.width(of.get(), T16).unwrap_or(0);
-            self.d.text(426, y + 8, of.get(), T16, Right);
-            self.d.text(426 - w, y + 8, Line::new().n(have).get(), T24, Right);
-            self.target((0, y - 36, 480, 72), Act::Go(Album(n as u8, 0)), Mark::Pill);
+            self.d.text(426 + self.d.ex, y + 8, of.get(), T16, Right);
+            self.d.text(426 + self.d.ex - w, y + 8, Line::new().n(have).get(), T24, Right);
+            self.target((0, y - 36, self.d.lw, 72), Act::Go(Album(n as u8, 0)), Mark::Pill);
         }
     }
 
@@ -908,12 +1000,13 @@ impl App {
         let total = self.data.st.rec_count as usize;
         let have = self.data.st.recs[..total].iter().filter(|r| region_of(r.stamp) == region as usize).count();
         self.header(en, Line::new().n(have as i32).s(" of ").n(all as i32).get());
+        let (mid, side) = (self.d.lw / 2, self.d.lw * 11 / 48);
         for k in 0..4 {
             let n = page as usize * 4 + k;
             if n >= all as usize {
                 break;
             }
-            let (x, y) = (130 + k as i32 % 2 * 220, 119 + k as i32 / 2 * 297);
+            let (x, y) = (mid - side + k as i32 % 2 * side * 2, 119 + k as i32 / 2 * 297);
             let mut b = [0u8; 64];
             if n < have {
                 let of_region = |r: &(usize, &Rec)| region_of(r.1.stamp) == region as usize;
@@ -934,16 +1027,33 @@ impl App {
             }
         }
         let pages = album_pages(region);
-        self.d.text(240, 729, Line::new().n(page as i32 + 1).s(" of ").n(pages as i32).get(), T20, Center);
+        self.d.mid(729, Line::new().n(page as i32 + 1).s(" of ").n(pages as i32).get(), T20);
         if page > 0 {
-            self.icon(&LEFT, 152, 706, Act::Go(Album(region, page - 1)), "Page before");
+            self.icon(&LEFT, mid - 88, 706, Act::Go(Album(region, page - 1)), "Page before");
         }
         if page + 1 < pages {
-            self.icon(&RIGHT, 296, 706, Act::Go(Album(region, page + 1)), "Next page");
+            self.icon(&RIGHT, mid + 56, 706, Act::Go(Album(region, page + 1)), "Next page");
         }
     }
 }
 
+const MONTHLY: (&str, &str) = ("Month before", "Month after");
+const LATEST: u32 = 730; // days ahead a goal may end
+const LATEST_MONTH: i32 = 24;
+#[inline(never)]
+fn months(day: u32) -> i32 {
+    let (y, m, _) = date_of(day);
+    y * 12 + m - 1
+}
+fn month_name(day: u32) -> Line {
+    let (y, m, _) = date_of(day);
+    let mut l = Line::new();
+    l.s(MONTHS[m as usize - 1]).s(" ").n(y);
+    l
+}
+fn due_pitch(weeks: i32) -> i32 {
+    if weeks > 5 { 80 } else { 92 }
+}
 fn japanese(s: &str) -> bool {
     s.chars().any(|c| c >= '\u{2e80}')
 }
@@ -951,9 +1061,11 @@ fn turn(page: u8, by: i32, pages: u8) -> Option<u8> {
     let p = page as i32 + by;
     (p >= 0 && p < pages as i32).then_some(p as u8)
 }
+#[inline(never)]
 fn region_of(stamp: u8) -> usize {
     REGIONS.iter().rposition(|r| stamp >= r.2).unwrap_or(0)
 }
+#[inline(never)]
 fn album_pages(region: u8) -> u8 {
     REGIONS[region as usize].3.div_ceil(4)
 }
