@@ -39,13 +39,20 @@ dist/%/app.bin: plugins/%/Cargo.toml plugins/%/.cargo/config.toml plugins/%/src/
 	$(RISCV)objcopy -O binary build/rust/riscv32im-unknown-none-elf/release/$* $@
 
 # Reading Goal: three files on the card. Its pictures are one file, made by plugins/reading-goal/tools.
+# The X3 and X4 have little memory in one piece. Linked from the assembly with -mrelax, a call takes one instruction
+# instead of two, 2.5 KB less. Rust's own `relax` feature brings back the library's panic texts, which cost as much.
 dist/reading-goal/app.bin: $(wildcard plugins/reading-goal/src/*.rs) plugins/reading-goal/Cargo.toml plugins/reading-goal/.cargo/config.toml \
                            plugins/reading-goal/app.json plugins/reading-goal/art.bin
 	@mkdir -p build dist/reading-goal
-	cd plugins/reading-goal && $(CARGO) build --release --target-dir ../../build/rust
+	cd plugins/reading-goal && $(CARGO) rustc --release --target-dir ../../build/rust -- --emit=link,asm=../../build/reading-goal.s
+	sed -E '/^[[:space:]]*\.(file|loc)[[:space:]]/d' build/reading-goal.s > build/reading-goal.nodebug.s
+	$(RISCV)as -march=rv32im -mabi=ilp32 -mrelax build/reading-goal.nodebug.s -o build/reading-goal.o
+	$(RISCV)ld -m elf32lriscv --gc-sections --no-warn-rwx-segments -T $(SDK)/app.ld build/reading-goal.o \
+	  $$(cd plugins/reading-goal && rustc --print sysroot)/lib/rustlib/riscv32im-unknown-none-elf/lib/libcompiler_builtins-*.rlib \
+	  -o build/reading-goal.elf
 	cp plugins/reading-goal/app.json dist/reading-goal/manifest.json
 	cp plugins/reading-goal/art.bin dist/reading-goal/
-	$(RISCV)objcopy -O binary build/rust/riscv32im-unknown-none-elf/release/reading-goal $@
+	$(RISCV)objcopy -O binary build/reading-goal.elf $@
 
 dist/ticket/app.bin: plugins/ticket/ticket.ld tools/pack_ticket.py
 dist/insights/app.bin: plugins/insights/insights.ld
